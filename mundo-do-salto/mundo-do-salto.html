@@ -146,9 +146,11 @@
                pegar moedas, pular nos Gosmas e alcançar a bandeira no fim da fase!</p>
             <p>Pule nos blocos <b>?</b> por baixo para ganhar moedas e a <b>Super Maçã</b>, que deixa o Lino grandão
                e capaz de quebrar tijolos.</p>
+            <p>Encontrou um cano alto demais? Aperte <b>pular duas vezes seguidas</b>: no ar, o Lino faz um
+               <b>pulo duplo</b>, mais alto que o primeiro, com faíscas azuis e um som especial!</p>
             <button class="big-btn" id="btnStart" type="button">▶ JOGAR</button>
-            <p class="controls-note" style="margin-top:10px">Teclado: <b>← →</b> andar · <b>↑</b> ou <b>Espaço</b> pular<br />
-               No celular, use os botões na tela.</p>
+            <p class="controls-note" style="margin-top:10px">Teclado: <b>← →</b> andar · <b>↑</b> ou <b>Espaço</b> pular (2× = pulo duplo)<br />
+               No celular, use os botões na tela — toque em PULAR duas vezes para o pulo duplo.</p>
           </div>
         </div>
 
@@ -170,7 +172,8 @@
       </div>
 
       <p class="help">Ajude o Lino a chegar à bandeira: pule em cima dos Gosmas para derrotá-los, não caia nos buracos
-         e cuidado para o tempo não acabar. Boa sorte, explorador!</p>
+         e cuidado para o tempo não acabar. Para passar dos canos mais altos, aperte o botão de pular
+         <b>duas vezes seguidas</b> — o segundo pulo é o <b>pulo duplo</b>, bem mais alto! Boa sorte, explorador!</p>
     </div>
 
     <script>
@@ -213,6 +216,7 @@
       }
       function sfx(name) {
         if (name === "jump")   tone(280, 0.18, "square", 0.10, 660);
+        if (name === "double") { tone(520, 0.12, "square", 0.12, 880); tone(880, 0.16, "square", 0.12, 1320, 0.06); tone(1319, 0.22, "triangle", 0.12, 1760, 0.12); }
         if (name === "coin") { tone(988, 0.07, "square", 0.11); tone(1319, 0.28, "square", 0.11, null, 0.07); }
         if (name === "bump")  tone(140, 0.08, "square", 0.12, 90);
         if (name === "stomp") tone(520, 0.14, "square", 0.12, 90);
@@ -239,7 +243,8 @@
       var player = null;
       function newPlayer(x) {
         return { x: x, y: (GROUND_TOP - 1) * TILE + 2, w: 28, h: 38, vx: 0, vy: 0,
-                 dir: 1, big: false, onGround: false, coyote: 0, jbuf: 0, inv: 0, anim: 0, deadSpin: 0 };
+                 dir: 1, big: false, onGround: false, coyote: 0, jbuf: 0, inv: 0, anim: 0, deadSpin: 0,
+                 jumps: 0, djTime: 0, djFx: 0 };
       }
 
       function key(tx, ty) { return tx + "," + ty; }
@@ -406,10 +411,36 @@
         if (p.vx < target) p.vx = Math.min(target, p.vx + ACCEL * dt);
         else if (p.vx > target) p.vx = Math.max(target, p.vx - ACCEL * dt);
         p.vy += 2300 * dt; if (p.vy > 950) p.vy = 950;
-        if (p.onGround) p.coyote = 0.09; else p.coyote -= dt;
+        if (p.onGround) { p.coyote = 0.09; p.jumps = 0; }
+        else {
+          p.coyote -= dt;
+          // Caiu de uma beirada sem pular: conta como se o 1º pulo já tivesse sido usado,
+          // mas ainda resta o pulo duplo no ar.
+          if (p.coyote <= 0 && p.jumps === 0) p.jumps = 1;
+        }
         if (p.jbuf > 0) p.jbuf -= dt;
-        if (p.jbuf > 0 && p.coyote > 0) { p.vy = -845; p.jbuf = 0; p.coyote = 0; sfx("jump"); }
-        if (!keys.jump && p.vy < -320) p.vy = -320;
+        if (p.djTime > 0) p.djTime -= dt;
+        if (p.djFx > 0) {
+          p.djFx -= dt;
+          // Trilha de faíscas ciano enquanto dura o impulso do pulo duplo
+          particles.push({ x: p.x + p.w / 2 + (Math.random() - 0.5) * 22, y: p.y + p.h - 2, vx: (Math.random() - 0.5) * 40, vy: 60 + Math.random() * 60, life: 0.3, max: 0.3, color: Math.random() < 0.5 ? "#4dd0e1" : "#ffffff", size: 3 + Math.random() * 3, grav: 0, type: "dot" });
+        }
+        if (p.jbuf > 0 && p.coyote > 0) {
+          // Primeiro pulo (do chão)
+          p.vy = -845; p.jbuf = 0; p.coyote = 0; p.jumps = 1; sfx("jump");
+        } else if (p.jbuf > 0 && p.jumps === 1) {
+          // PULO DUPLO: segundo toque no ar — impulso mais forte que o primeiro pulo
+          p.vy = -1080; p.jbuf = 0; p.jumps = 2; p.djTime = 0.22; p.djFx = 0.38;
+          sfx("double");
+          var cx = p.x + p.w / 2, fy = p.y + p.h;
+          burst(cx, fy, "#4dd0e1", 10, 180);
+          burst(cx, fy, "#ffd54f", 6, 130);
+          particles.push({ x: cx, y: fy, vx: 0, vy: 0, life: 0.35, max: 0.35, color: "#4dd0e1", size: 6, grav: 0, type: "ring" });
+          particles.push({ x: cx, y: fy, vx: 0, vy: 0, life: 0.28, max: 0.28, color: "#ffffff", size: 4, grav: 0, type: "ring" });
+          addPopup(cx, p.y - 14, "PULO DUPLO!");
+        }
+        // Corte do pulo ao soltar o botão (pulo variável) — não corta o impulso do pulo duplo
+        if (!keys.jump && p.vy < -320 && p.djTime <= 0) p.vy = -320;
         collideMove(p, dt, { onBump: blockHit });
         if (p.x < 0) p.x = 0;
         var maxX = LEVEL_TILES * TILE - p.w;
@@ -471,7 +502,7 @@
             var stomp = p.vy > 60 && (p.y + p.h) - e.y < 22;
             if (stomp) {
               killEnemy(e); addScore(100); addPopup(e.x + 2, e.y - 8, "100"); sfx("stomp");
-              p.vy = keys.jump ? -650 : -440; p.y = e.y - p.h - 1;
+              p.vy = keys.jump ? -650 : -440; p.y = e.y - p.h - 1; p.jumps = 1; p.djTime = 0;
               burst(e.x + 15, e.y + 8, "#b39ddb", 6, 120);
             } else hurtPlayer();
           }
@@ -706,6 +737,14 @@
       }
       function drawHero(p) {
         var x = p.x - camX, y = p.y, w = p.w, h = p.h, d = p.dir;
+        // Aura do pulo duplo: anel ciano pulsante em volta do Lino logo após o segundo pulo
+        if (p.djFx > 0) {
+          var pulse = 0.55 + 0.45 * Math.sin(nowT * 30);
+          ctx.globalAlpha = Math.max(0, p.djFx / 0.38) * 0.85;
+          ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w * 0.85 + pulse * 4, h * 0.62 + pulse * 3, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
         if (p.inv > 0 && Math.floor(nowT * 14) % 2 === 0) ctx.globalAlpha = 0.3;
         var running = p.onGround && Math.abs(p.vx) > 20;
         var ph = Math.sin(p.anim * 17) > 0 ? 1 : -1;
@@ -802,6 +841,12 @@
           var a = Math.max(0, pt.life / pt.max);
           ctx.globalAlpha = a;
           if (pt.type === "coinpop") drawCoinShape(pt.x - camX, pt.y, pt.size, 1.2);
+          else if (pt.type === "ring") {
+            var rr = 10 + (1 - a) * 48;
+            ctx.globalAlpha = a * 0.9;
+            ctx.strokeStyle = pt.color; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(pt.x - camX, pt.y, rr, rr * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
+          }
           else rect(pt.x - camX - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size, pt.color);
           ctx.globalAlpha = 1;
         });
