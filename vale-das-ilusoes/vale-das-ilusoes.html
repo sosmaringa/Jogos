@@ -1,0 +1,2106 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Vale das Ilusões — Edição Diversão</title>
+    <style>
+      :root {
+        --ink: #2b2440;
+        --ink-soft: #5c5470;
+        --chip: rgba(255, 255, 255, 0.82);
+        --chip-border: rgba(43, 36, 64, 0.10);
+        --panel: #fffdf8;
+        --accent: #e2603f;
+        --accent-ink: #ffffff;
+        --gold: #f2b33d;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ink: #f2eefc;
+          --ink-soft: #bdb4d8;
+          --chip: rgba(30, 26, 48, 0.82);
+          --chip-border: rgba(255, 255, 255, 0.14);
+          --panel: #241f3a;
+          --accent: #ff8a5c;
+          --accent-ink: #241527;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: ui-rounded, "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        color: var(--ink);
+        overflow: hidden;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #game {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+      /* ---------- HUD ---------- */
+      .hud {
+        position: fixed;
+        top: calc(env(safe-area-inset-top, 0px) + 10px);
+        left: 10px;
+        right: 10px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        pointer-events: none;
+        z-index: 5;
+      }
+      .hud > * { pointer-events: auto; }
+      .level-chip {
+        background: var(--chip);
+        border: 1px solid var(--chip-border);
+        border-radius: 16px;
+        padding: 8px 14px 9px;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        max-width: 52vw;
+      }
+      .level-chip .lvl-kicker {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+      .level-chip .lvl-name {
+        font-size: 17px;
+        font-weight: 800;
+        line-height: 1.15;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .level-chip .lvl-stars { font-size: 13px; color: var(--ink-soft); font-weight: 700; }
+      .level-chip .lvl-stars .star-on { color: var(--gold); }
+      .level-chip .lvl-lives { display: flex; align-items: center; gap: 3px; margin-top: 4px; }
+      .level-chip .lvl-lives svg { width: 16px; height: 16px; color: #e2483d; flex: none; }
+      .level-chip .lvl-lives svg.off { color: var(--ink-soft); opacity: 0.35; }
+      .level-chip .lvl-lives .lives-label { font-size: 12px; font-weight: 700; color: var(--ink-soft); margin-left: 3px; }
+      .level-chip .lvl-timer { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+      .level-chip .lvl-timer svg { width: 15px; height: 15px; color: var(--ink-soft); flex: none; }
+      .level-chip .lvl-timer .timer-text { font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 40px; }
+      .level-chip .timer-track { flex: 1; min-width: 42px; height: 6px; border-radius: 999px; background: rgba(120, 110, 150, 0.28); overflow: hidden; }
+      .level-chip .timer-fill { display: block; height: 100%; border-radius: 999px; background: var(--gold); }
+      .level-chip .lvl-timer.low .timer-text { color: #e2483d; }
+      .level-chip .lvl-timer.low svg { color: #e2483d; }
+      .level-chip .lvl-timer.low .timer-fill { background: #e2483d; }
+      .level-chip .lvl-score { display: flex; align-items: center; gap: 10px; margin-top: 5px; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+      .level-chip .lvl-score .score-val { color: var(--gold); text-shadow: 0 1px 0 rgba(120, 70, 0, 0.15); }
+      .level-chip .lvl-score .orbs-val { color: #1d9db8; }
+      @media (prefers-color-scheme: dark) { .level-chip .lvl-score .orbs-val { color: #6fd8ef; } }
+      .level-chip .shield-badge { display: none; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; color: #1d7a4f; }
+      .level-chip .shield-badge.on { display: inline-flex; }
+      .level-chip .shield-badge svg { width: 14px; height: 14px; }
+      @media (prefers-color-scheme: dark) { .level-chip .shield-badge { color: #7fe3ae; } }
+      .win-score { font-size: 16px !important; font-weight: 800; color: var(--ink) !important; }
+      .win-orbs { font-size: 14px; font-weight: 700; color: var(--ink-soft); margin: 0 0 10px; }
+      .level-chip .lvl-timer.low { animation: timerPulse 0.45s ease-in-out infinite alternate; }
+      @keyframes timerPulse { from { transform: scale(1); } to { transform: scale(1.045); } }
+      @media (prefers-reduced-motion: reduce) {
+        .level-chip .lvl-timer.low { animation: none; }
+      }
+      .version-tag { display: inline-block; font-size: 12.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px; }
+      .lost-hearts { display: flex; justify-content: center; gap: 5px; margin: 2px 0 10px; }
+      .lost-hearts svg { width: 26px; height: 26px; color: var(--ink-soft); opacity: 0.4; }
+      .hud-buttons { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+      .chip-btn {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 8px 13px;
+        border-radius: 999px;
+        border: 1px solid var(--chip-border);
+        background: var(--chip);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .chip-btn:active { transform: scale(0.96); }
+      .chip-btn svg { width: 18px; height: 18px; flex: none; }
+      /* ---------- Bottom bar ---------- */
+      .tip-bar {
+        position: fixed;
+        left: 10px;
+        right: 86px;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+        z-index: 5;
+        background: var(--chip);
+        border: 1px solid var(--chip-border);
+        border-radius: 14px;
+        padding: 9px 13px;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        pointer-events: none;
+      }
+      .tip-bar strong { color: var(--ink); }
+      #rotateBtn {
+        position: fixed;
+        right: 12px;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+        z-index: 6;
+        width: 62px;
+        height: 62px;
+        border-radius: 50%;
+        border: none;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font: inherit;
+        cursor: pointer;
+        box-shadow: 0 6px 18px rgba(30, 10, 40, 0.30);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0;
+      }
+      #rotateBtn:active { transform: scale(0.94); }
+      #rotateBtn svg { width: 24px; height: 24px; }
+      #rotateBtn span { font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; }
+      /* ---------- Overlays ---------- */
+      .overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        background: rgba(24, 18, 44, 0.48);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+      }
+      .overlay[hidden] { display: none; }
+      .panel {
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 22px;
+        padding: 26px 24px 22px;
+        width: 100%;
+        max-width: 430px;
+        max-height: calc(100dvh - 40px);
+        overflow-y: auto;
+        text-align: center;
+        box-shadow: 0 18px 50px rgba(15, 8, 35, 0.35);
+      }
+      .panel h1 {
+        margin: 0 0 6px;
+        font-size: 30px;
+        font-weight: 900;
+        letter-spacing: -0.01em;
+      }
+      .panel h2 { margin: 0 0 8px; font-size: 24px; font-weight: 900; }
+      .panel p { margin: 0 0 12px; font-size: 15.5px; line-height: 1.5; color: var(--ink-soft); }
+      .panel p strong { color: var(--ink); }
+      .howto {
+        text-align: left;
+        margin: 14px auto 18px;
+        max-width: 330px;
+        display: grid;
+        gap: 10px;
+      }
+      .howto div { display: flex; gap: 11px; align-items: flex-start; font-size: 15px; line-height: 1.4; }
+      .howto .dot {
+        flex: none;
+        width: 30px; height: 30px;
+        border-radius: 10px;
+        background: var(--chip);
+        border: 1px solid var(--chip-border);
+        display: flex; align-items: center; justify-content: center;
+      }
+      .howto .dot svg { width: 17px; height: 17px; }
+      .big-btn {
+        min-height: 52px;
+        padding: 12px 26px;
+        border: none;
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font: inherit;
+        font-size: 17px;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 8px 20px rgba(30, 10, 40, 0.25);
+      }
+      .big-btn:active { transform: scale(0.97); }
+      .ghost-btn {
+        min-height: 48px;
+        padding: 10px 20px;
+        border-radius: 999px;
+        border: 1.5px solid var(--chip-border);
+        background: transparent;
+        color: var(--ink);
+        font: inherit;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .btn-row { display: flex; gap: 9px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+      .win-stars { font-size: 34px; letter-spacing: 6px; margin: 4px 0 10px; color: rgba(120, 110, 150, 0.35); }
+      .win-stars .star-on { color: var(--gold); text-shadow: 0 2px 10px rgba(242, 179, 61, 0.55); }
+      .level-list { display: grid; gap: 9px; margin-top: 14px; }
+      .level-item {
+        min-height: 56px;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        border-radius: 16px;
+        border: 1.5px solid var(--chip-border);
+        background: var(--chip);
+        color: var(--ink);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .level-item:active { transform: scale(0.98); }
+      .level-item .num {
+        flex: none;
+        width: 34px; height: 34px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 900;
+        font-size: 16px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .level-item .meta { flex: 1; min-width: 0; }
+      .level-item .meta b { display: block; font-size: 15.5px; }
+      .level-item .meta small { color: var(--ink-soft); font-size: 12.5px; font-weight: 600; }
+      .level-item .st { color: rgba(120, 110, 150, 0.4); font-size: 17px; }
+      .level-item .st .star-on { color: var(--gold); }
+      .level-item.done .num { background: var(--gold); color: #4a3200; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" aria-label="Jogo Vale das Ilusões: toque nos blocos para andar, na manivela dourada para girar as pontes. Cada fase tem um cronômetro de 10 segundos para chegar à porta: se o tempo acabar, o vulcão entra em erupção, com lava voando para todos os lados, e a Princesa Lume perde uma vida. Ela tem 3 vidas: pisar na lava ou encostar no dragão também custa uma vida. Cada fase tem uma estrela obrigatória: se ela chegar ao portal final sem a estrela, ela perde uma vida. Colete também os Orbes de Luz azuis para ganhar pontos e combos, e abra a caixa-surpresa dourada de cada fase para ganhar tempo extra, um escudo mágico ou pontos de tesouro"></canvas>
+
+    <div class="hud">
+      <div class="level-chip">
+        <div class="lvl-kicker" id="lvlKicker">Nível 1 de 5</div>
+        <div class="lvl-name" id="lvlName">O Primeiro Passo</div>
+        <div class="lvl-stars" id="lvlStars"></div>
+        <div class="lvl-lives" id="lvlLives" aria-label="Vidas restantes da Princesa Lume"></div>
+        <div class="lvl-timer" id="lvlTimer" aria-label="Tempo restante para chegar à porta">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 2.6M9 2.5h6"/></svg>
+          <span class="timer-text" id="timerText">10,0s</span>
+          <span class="timer-track"><span class="timer-fill" id="timerFill"></span></span>
+        </div>
+        <div class="lvl-score" id="lvlScore" aria-label="Pontos, orbes coletados e escudo mágico">
+          <span class="score-val" id="scoreVal">★ 0 pontos</span>
+          <span class="orbs-val" id="orbsVal">● 0/3 orbes</span>
+          <span class="shield-badge" id="shieldBadge"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/></svg>Escudo!</span>
+        </div>
+      </div>
+      <div class="hud-buttons">
+        <button class="chip-btn" id="hintBtn" type="button" aria-label="Pedir uma dica">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>
+          Dica
+        </button>
+        <button class="chip-btn" id="resetBtn" type="button" aria-label="Recomeçar o nível">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+          Recomeçar
+        </button>
+        <button class="chip-btn" id="levelsBtn" type="button" aria-label="Escolher nível">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          Níveis
+        </button>
+        <button class="chip-btn" id="soundBtn" type="button" aria-label="Ligar ou desligar o som">
+          <svg id="soundOnIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/></svg>
+          <svg id="soundOffIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>
+          Som
+        </button>
+      </div>
+    </div>
+
+    <div class="tip-bar" id="tipBar">Toque em um bloco para andar até ele.</div>
+
+    <button id="rotateBtn" type="button" aria-label="Girar a ponte ou plataforma">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v5h-5"/></svg>
+      <span>GIRAR</span>
+    </button>
+
+    <!-- Intro -->
+    <div class="overlay" id="introOverlay">
+      <div class="panel">
+        <h1>Vale das Ilusões</h1>
+        <p class="version-tag">Edição Diversão — pontos, tesouros e surpresas!</p>
+        <p>Guie a <strong>Princesa Lume</strong> pelas torres flutuantes até a <strong>porta brilhante</strong>. Nem tudo é o que parece: pontes giram, plataformas viajam e escadas escondem caminhos. Nas missões mais perigosas, a <strong>lava quente</strong> e o <strong>dragão guardião</strong> são perigosos de verdade: se a princesa pisar neles, ela perde uma vida — e ela só tem <strong>3 vidas</strong> para chegar ao objetivo! Se as 3 vidas acabarem, a aventura recomeça <strong>desde a primeira fase</strong>. E tem mais: cada fase tem um <strong>cronômetro de 10 segundos</strong> — chegue à porta antes de o tempo acabar! Se o tempo zerar, o <strong>vulcão entra em erupção</strong>, com um estrondo e lava voando para todos os lados, em qualquer fase — e ela perde uma vida! E atenção: <strong>todas as fases têm uma estrela obrigatória</strong>. Se a princesa chegar ao <strong>portal final sem a estrela</strong>, o portal não abre e <strong>ela perde</strong> — perde uma vida e volta ao início da fase. Pegue a estrela antes de entrar no portal!</p>
+        <p>Agora com muito mais emoção: colete os <strong>Orbes de Luz</strong> azuis de cada fase para fazer <strong>pontos e combos</strong>, abra a <strong>caixa-surpresa dourada</strong> escondida em cada fase — ela pode dar <strong>tempo extra</strong>, um <strong>Escudo Mágico</strong> que salva a princesa de um perigo, ou um <strong>tesouro de pontos</strong>! E fique de olho: a cada fase pode acontecer um <strong>evento surpresa</strong> — tempo bônus, orbes valendo o dobro ou escudo de presente. Quanto mais rápido e com mais orbes você terminar, maior o <strong>bônus final</strong>!</p>
+        <div class="howto">
+          <div>
+            <span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11.5a3 3 0 1 1 6 0V14"/><path d="M12 2v3M4.9 4.9l2.1 2.1M19.1 4.9 17 7"/></svg></span>
+            <span><strong>Toque em um bloco</strong> para a princesa andar até ele.</span>
+          </div>
+          <div>
+            <span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v5h-5"/></svg></span>
+            <span><strong>Toque na manivela dourada</strong> (ou no botão Girar) para girar pontes e plataformas.</span>
+          </div>
+          <div>
+            <span class="dot"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg></span>
+            <span>Pegue a <strong>estrela</strong> de cada fase — ela é <strong>obrigatória</strong>! Se a princesa chegar ao <strong>portal final</strong> sem a estrela, o portal não abre e ela perde uma vida.</span>
+          </div>
+          <div>
+            <span class="dot"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2s5.5 5.3 5.5 10.3a5.5 5.5 0 0 1-11 0c0-2 1-3.7 2.2-5.2.4 1.4 1.1 2.4 2.3 3C11.2 7.6 11.3 4.6 12 2.2z"/></svg></span>
+            <span>Cuidado com a <strong>lava quente</strong> e o <strong>dragão guardião</strong> — pisar neles custa uma vida!</span>
+          </div>
+          <div>
+            <span class="dot"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></span>
+            <span>A princesa tem <strong>3 vidas</strong>, os corações no topo da tela. Se as 3 acabarem, é fim de jogo — e a aventura recomeça <strong>desde a primeira fase</strong>, não da fase onde parou!</span>
+          </div>
+          <div>
+            <span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 2.6M9 2.5h6"/></svg></span>
+            <span>Corra contra o <strong>cronômetro</strong>: são só <strong>10 segundos</strong> por fase para chegar à porta. Se o tempo acabar, o <strong>vulcão explode</strong> em lava para todos os lados — e ela perde uma vida!</span>
+          </div>
+          <div>
+            <span class="dot"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="7"/></svg></span>
+            <span>Colete os <strong>Orbes de Luz</strong> azuis: cada um vale pontos, e pegar vários seguidos cria um <strong>combo</strong> que multiplica os pontos!</span>
+          </div>
+          <div>
+            <span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9M12 8v13M12 8s-4.5.2-4.5-2.3C7.5 3.6 12 3.8 12 8zM12 8s4.5.2 4.5-2.3C16.5 3.6 12 3.8 12 8z"/></svg></span>
+            <span>Abra a <strong>caixa-surpresa</strong> de cada fase: ela guarda <strong>tempo extra</strong>, um <strong>Escudo Mágico</strong> (salva de 1 perigo sem perder vida!) ou um <strong>tesouro de pontos</strong>. E cada fase pode começar com um <strong>evento surpresa</strong>!</span>
+          </div>
+        </div>
+        <button class="big-btn" id="startBtn" type="button">Começar a jogar</button>
+      </div>
+    </div>
+
+    <!-- Level select -->
+    <div class="overlay" id="levelsOverlay" hidden>
+      <div class="panel">
+        <h2>Escolha um nível</h2>
+        <p>Todos os níveis estão abertos. Jogue na ordem ou pule para o seu favorito.</p>
+        <div class="level-list" id="levelList"></div>
+        <div class="btn-row" style="margin-top:16px">
+          <button class="ghost-btn" id="levelsCloseBtn" type="button">Voltar ao jogo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Win -->
+    <div class="overlay" id="winOverlay" hidden>
+      <div class="panel">
+        <h2 id="winTitle">Nível completo!</h2>
+        <div class="win-stars" id="winStars"></div>
+        <p id="winText">A Princesa Lume atravessou a porta brilhante.</p>
+        <p class="win-orbs" id="winOrbs"></p>
+        <p class="win-score" id="winScore"></p>
+        <div class="btn-row">
+          <button class="big-btn" id="nextBtn" type="button">Próximo nível</button>
+          <button class="ghost-btn" id="replayBtn" type="button">Jogar de novo</button>
+          <button class="ghost-btn" id="winLevelsBtn" type="button">Níveis</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game over -->
+    <div class="overlay" id="gameOverOverlay" hidden>
+      <div class="panel">
+        <h2>Fim de jogo!</h2>
+        <div class="lost-hearts" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        </div>
+        <p id="gameOverText">As 3 vidas da Princesa Lume acabaram. A aventura vai recomeçar desde a primeira fase.</p>
+        <div class="btn-row">
+          <button class="big-btn" id="retryBtn" type="button">Recomeçar da Fase 1</button>
+          <button class="ghost-btn" id="gameOverLevelsBtn" type="button">Níveis</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      /* ================= GAME LOGIC (pure, testable) ================= */
+      /*GAME-LOGIC-START*/
+      var LEVELS = [
+        {
+          name: "O Primeiro Passo",
+          tip: "A ponte está de lado! Toque na <strong>manivela dourada</strong> para girá-la.",
+          palette: { sky1: "#fdeeda", sky2: "#f9cfae", top: "#fff6e3", left: "#eda26f", right: "#d97e52", accent: "#e2603f", deep: "#b6502f" },
+          tiles: [
+            { x: 0, y: 0, z: 0, t: "start" },
+            { x: 1, y: 0, z: 0 },
+            { x: 2, y: 0, z: 0 },
+            { x: 3, y: 0, z: 0 },
+            { x: 4, y: 0, z: 0 },
+            { x: 5, y: 0, z: 0, star: true },
+            { x: 6, y: 0, z: 0 },
+            { x: 7, y: 0, z: 0, t: "goal" }
+          ],
+          rotors: [ { pivot: [4, 0], tiles: [3, 4, 5], crank: 4, angle: 1 } ]
+        },
+        {
+          name: "Degraus do Vento",
+          tip: "Blocos com <strong>degraus</strong> sobem para o andar de cima. Há uma estrela escondida no desvio!",
+          palette: { sky1: "#e8faf1", sky2: "#b7e6d2", top: "#f2fff8", left: "#5cbfa5", right: "#3f9a83", accent: "#178a6c", deep: "#0f6e55" },
+          tiles: [
+            { x: 0, y: 2, z: 0, t: "start" },
+            { x: 1, y: 2, z: 0 },
+            { x: 2, y: 2, z: 0 },
+            { x: 3, y: 2, z: 0, t: "stair" },
+            { x: 4, y: 2, z: 1 },
+            { x: 5, y: 2, z: 1 },
+            { x: 5, y: 3, z: 1, star: true },
+            { x: 6, y: 2, z: 1 },
+            { x: 7, y: 2, z: 1 },
+            { x: 8, y: 2, z: 1 },
+            { x: 9, y: 2, z: 1 },
+            { x: 10, y: 2, z: 1, t: "goal" }
+          ],
+          rotors: [ { pivot: [7, 2], tiles: [7, 8, 9], crank: 8, angle: 1 } ]
+        },
+        {
+          name: "A Plataforma Viajante",
+          tip: "Suba na plataforma, toque na <strong>manivela</strong> e viaje com ela até o outro lado!",
+          palette: { sky1: "#fdeee6", sky2: "#f6c6c9", top: "#fff1ea", left: "#e58e8e", right: "#c96a72", accent: "#cf4459", deep: "#a93347" },
+          tiles: [
+            { x: 0, y: 0, z: 0, t: "start" },
+            { x: 1, y: 0, z: 0 },
+            { x: 2, y: 0, z: 0 },
+            { x: 3, y: 0, z: 0 },
+            { x: 4, y: 0, z: 0 },
+            { x: 5, y: 0, z: 0, star: true },
+            { x: 3, y: 3, z: 0 },
+            { x: 3, y: 4, z: 0, t: "goal" }
+          ],
+          rotors: [ { pivot: [3, 0], tiles: [4, 5], crank: 3, angle: 0 } ]
+        },
+        {
+          name: "Dois Giros",
+          tip: "Duas pontes giratórias e uma escada separam você da porta. Gire, suba, gire de novo!",
+          palette: { sky1: "#e3f0fc", sky2: "#c3dcf2", top: "#fdf6da", left: "#7fb0d6", right: "#5b8cc0", accent: "#2f6fb2", deep: "#20537f" },
+          tiles: [
+            { x: 0, y: 0, z: 0, t: "start" },
+            { x: 1, y: 0, z: 0 },
+            { x: 2, y: 0, z: 0 },
+            { x: 3, y: 0, z: 0 },
+            { x: 4, y: 0, z: 0 },
+            { x: 5, y: 0, z: 0 },
+            { x: 6, y: 0, z: 0 },
+            { x: 6, y: 1, z: 0, star: true },
+            { x: 7, y: 0, z: 0, t: "stair" },
+            { x: 8, y: 0, z: 1 },
+            { x: 9, y: 0, z: 1 },
+            { x: 10, y: 0, z: 1 },
+            { x: 11, y: 0, z: 1 },
+            { x: 12, y: 0, z: 1 },
+            { x: 13, y: 0, z: 1 },
+            { x: 14, y: 0, z: 1, t: "goal" }
+          ],
+          rotors: [
+            { pivot: [4, 0], tiles: [3, 4, 5], crank: 4, angle: 1 },
+            { pivot: [11, 0], tiles: [11, 12, 13], crank: 12, angle: 1 }
+          ]
+        },
+        {
+          name: "O Coração do Vale",
+          tip: "A última travessia mistura tudo: plataforma viajante, escada e ponte giratória. Você consegue!",
+          palette: { sky1: "#39477a", sky2: "#232c52", top: "#e3e9ff", left: "#5f74b8", right: "#43548f", accent: "#ffb84d", deep: "#2c3a68" },
+          tiles: [
+            { x: 0, y: 4, z: 0, t: "start" },
+            { x: 1, y: 4, z: 0 },
+            { x: 2, y: 4, z: 0 },
+            { x: 3, y: 4, z: 0 },
+            { x: 4, y: 4, z: 0 },
+            { x: 5, y: 4, z: 0, star: true },
+            { x: 3, y: 7, z: 0 },
+            { x: 3, y: 8, z: 0, t: "stair" },
+            { x: 4, y: 8, z: 1 },
+            { x: 5, y: 8, z: 1 },
+            { x: 6, y: 8, z: 1 },
+            { x: 7, y: 8, z: 1 },
+            { x: 8, y: 8, z: 1 },
+            { x: 9, y: 8, z: 1 },
+            { x: 10, y: 8, z: 1, t: "goal" }
+          ],
+          rotors: [
+            { pivot: [3, 4], tiles: [4, 5], crank: 3, angle: 0 },
+            { pivot: [7, 8], tiles: [10, 11, 12], crank: 11, angle: 1 }
+          ]
+        },
+        {
+          name: "O Rio de Lava",
+          tip: "Missão perigosa: um <strong>rio de lava</strong> bloqueia o caminho! Desvie dos blocos de lava e gire a ponte para atravessar.",
+          palette: { sky1: "#71392b", sky2: "#38202b", top: "#f6e7c8", left: "#a05a33", right: "#7e4526", accent: "#ff8a3d", deep: "#5c2c1a" },
+          tiles: [
+            { x: 0, y: 0, z: 0, t: "start" },
+            { x: 1, y: 0, z: 0 },
+            { x: 2, y: 0, z: 0 },
+            { x: 3, y: 0, z: 0, t: "lava" },
+            { x: 2, y: 1, z: 0 },
+            { x: 3, y: 1, z: 0 },
+            { x: 4, y: 1, z: 0 },
+            { x: 5, y: 1, z: 0 },
+            { x: 6, y: 1, z: 0 },
+            { x: 7, y: 1, z: 0, star: true },
+            { x: 8, y: 1, z: 0 },
+            { x: 9, y: 1, z: 0, t: "goal" },
+            { x: 4, y: 0, z: 0, t: "lava" },
+            { x: 6, y: 0, z: 0, t: "lava" },
+            { x: 7, y: 0, z: 0, t: "lava" },
+            { x: 7, y: 2, z: 0, t: "lava" }
+          ],
+          rotors: [ { pivot: [5, 1], tiles: [6, 7, 8], crank: 7, angle: 1 } ]
+        },
+        {
+          name: "O Dragão Guardião",
+          tip: "Um <strong>dragão</strong> está guardando o caminho! Não dá para passar por ele — procure o desvio secreto.",
+          palette: { sky1: "#dff3e4", sky2: "#a8d8c0", top: "#f4f1de", left: "#4f9e7a", right: "#38785c", accent: "#e2603f", deep: "#1f5c46" },
+          tiles: [
+            { x: 0, y: 1, z: 0, t: "start" },
+            { x: 1, y: 1, z: 0 },
+            { x: 2, y: 1, z: 0 },
+            { x: 3, y: 1, z: 0, t: "dragon" },
+            { x: 2, y: 2, z: 0 },
+            { x: 3, y: 2, z: 0 },
+            { x: 4, y: 2, z: 0 },
+            { x: 4, y: 1, z: 0 },
+            { x: 5, y: 1, z: 0, star: true },
+            { x: 6, y: 1, z: 0 },
+            { x: 7, y: 1, z: 0 },
+            { x: 8, y: 1, z: 0 },
+            { x: 9, y: 1, z: 0 },
+            { x: 10, y: 1, z: 0 },
+            { x: 11, y: 1, z: 0, t: "stair" },
+            { x: 12, y: 1, z: 1 },
+            { x: 13, y: 1, z: 1, t: "goal" },
+            { x: 3, y: 0, z: 0, t: "lava" },
+            { x: 6, y: 2, z: 0, t: "lava" }
+          ],
+          rotors: [ { pivot: [8, 1], tiles: [10, 11, 12], crank: 11, angle: 1 } ]
+        },
+        {
+          name: "O Vulcão Adormecido",
+          tip: "Suba o <strong>vulcão</strong> com cuidado: pegue carona na plataforma, suba a escada e gire a última ponte sobre o lago de lava.",
+          palette: { sky1: "#4b2b3a", sky2: "#241623", top: "#e9dcc3", left: "#7d4b3a", right: "#5d3527", accent: "#ffb03d", deep: "#40231a" },
+          tiles: [
+            { x: 0, y: 3, z: 0, t: "start" },
+            { x: 1, y: 3, z: 0 },
+            { x: 2, y: 3, z: 0 },
+            { x: 3, y: 3, z: 0 },
+            { x: 4, y: 3, z: 0, star: true },
+            { x: 2, y: 6, z: 0, t: "stair" },
+            { x: 3, y: 6, z: 1 },
+            { x: 4, y: 6, z: 1 },
+            { x: 5, y: 6, z: 1 },
+            { x: 6, y: 6, z: 1 },
+            { x: 7, y: 6, z: 1 },
+            { x: 8, y: 6, z: 1 },
+            { x: 9, y: 6, z: 1 },
+            { x: 10, y: 6, z: 1, t: "goal" },
+            { x: 3, y: 2, z: 0, t: "lava" },
+            { x: 4, y: 2, z: 0, t: "lava" },
+            { x: 5, y: 3, z: 0, t: "lava" },
+            { x: 5, y: 5, z: 0, t: "lava" },
+            { x: 6, y: 5, z: 0, t: "lava" },
+            { x: 7, y: 5, z: 0, t: "lava" }
+          ],
+          rotors: [
+            { pivot: [2, 3], tiles: [3, 4], crank: 2, angle: 0 },
+            { pivot: [7, 6], tiles: [9, 10, 11], crank: 10, angle: 1 }
+          ]
+        },
+        {
+          name: "O Tesouro do Dragão",
+          tip: "A missão final: atravesse o lago de lava de plataforma, desvie do <strong>dragão</strong> e gire a ponte do tesouro. Boa sorte, heroína!",
+          palette: { sky1: "#2c2a55", sky2: "#171433", top: "#dfe6ff", left: "#5a5f9e", right: "#43477c", accent: "#ffc93d", deep: "#262452" },
+          tiles: [
+            { x: 0, y: 0, z: 0, t: "start" },
+            { x: 1, y: 0, z: 0 },
+            { x: 2, y: 0, z: 0 },
+            { x: 3, y: 0, z: 0 },
+            { x: 4, y: 0, z: 0 },
+            { x: 2, y: 3, z: 0 },
+            { x: 2, y: 4, z: 0, t: "stair" },
+            { x: 3, y: 4, z: 1 },
+            { x: 4, y: 4, z: 1, star: true },
+            { x: 5, y: 4, z: 1 },
+            { x: 6, y: 4, z: 1, t: "dragon" },
+            { x: 5, y: 5, z: 1 },
+            { x: 6, y: 5, z: 1 },
+            { x: 7, y: 5, z: 1 },
+            { x: 7, y: 4, z: 1 },
+            { x: 8, y: 4, z: 1 },
+            { x: 9, y: 4, z: 1 },
+            { x: 10, y: 4, z: 1 },
+            { x: 11, y: 4, z: 1 },
+            { x: 12, y: 4, z: 1, t: "goal" },
+            { x: 3, y: 1, z: 0, t: "lava" },
+            { x: 4, y: 1, z: 0, t: "lava" },
+            { x: 3, y: 2, z: 0, t: "lava" },
+            { x: 4, y: 2, z: 0, t: "lava" },
+            { x: 6, y: 3, z: 0, t: "lava" }
+          ],
+          rotors: [
+            { pivot: [2, 0], tiles: [3, 4], crank: 2, angle: 0 },
+            { pivot: [9, 4], tiles: [15, 16, 17], crank: 16, angle: 1 }
+          ]
+        }
+      ];
+
+      function tileRotorMap(level) {
+        if (level._tr) return level._tr;
+        var map = [];
+        for (var i = 0; i < level.tiles.length; i++) map.push(-1);
+        level.rotors.forEach(function (r, ri) {
+          r.tiles.forEach(function (tid) { map[tid] = ri; });
+        });
+        level._tr = map;
+        return map;
+      }
+      function rotatePoint(x, y, px, py, times) {
+        var t = ((times % 4) + 4) % 4;
+        for (var k = 0; k < t; k++) {
+          var nx = px - (y - py);
+          var ny = py + (x - px);
+          x = nx; y = ny;
+        }
+        return [x, y];
+      }
+      function tilePositions(level, angles) {
+        var tr = tileRotorMap(level);
+        return level.tiles.map(function (tile, i) {
+          var r = tr[i];
+          if (r < 0) return { x: tile.x, y: tile.y, z: tile.z };
+          var rot = level.rotors[r];
+          var p = rotatePoint(tile.x, tile.y, rot.pivot[0], rot.pivot[1], angles[r]);
+          return { x: p[0], y: p[1], z: tile.z };
+        });
+      }
+      function tilesConnected(level, pos, i, j) {
+        var a = pos[i], b = pos[j];
+        var man = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        if (man !== 1) return false;
+        var dz = Math.abs(a.z - b.z);
+        if (dz === 0) return true;
+        if (dz === 1 && (level.tiles[i].t === "stair" || level.tiles[j].t === "stair")) return true;
+        return false;
+      }
+      function neighborsOf(level, pos, idx) {
+        var out = [];
+        for (var j = 0; j < level.tiles.length; j++) {
+          if (j === idx) continue;
+          var tt = level.tiles[j].t;
+          if (tt === "lava" || tt === "dragon") continue; // hazards block the path
+          if (tilesConnected(level, pos, idx, j)) out.push(j);
+        }
+        return out;
+      }
+      function findPath(level, angles, from, to) {
+        if (from === to) return [from];
+        var pos = tilePositions(level, angles);
+        var prev = {}, seen = {}, queue = [from];
+        seen[from] = true;
+        while (queue.length) {
+          var cur = queue.shift();
+          var ns = neighborsOf(level, pos, cur);
+          for (var k = 0; k < ns.length; k++) {
+            var n = ns[k];
+            if (!seen[n]) {
+              seen[n] = true; prev[n] = cur;
+              if (n === to) {
+                var path = [to], c = to;
+                while (c !== from) { c = prev[c]; path.unshift(c); }
+                return path;
+              }
+              queue.push(n);
+            }
+          }
+        }
+        return null;
+      }
+      /* Path that ends by stepping ONTO a hazard tile (lava/dragon): hazards are
+         never crossed, only entered as the final step. Returns null if unreachable. */
+      function findPathToHazard(level, angles, from, hazard) {
+        if (from === hazard) return [from];
+        var pos = tilePositions(level, angles);
+        var best = null;
+        for (var j = 0; j < level.tiles.length; j++) {
+          if (j === hazard) continue;
+          var tt = level.tiles[j].t;
+          if (tt === "lava" || tt === "dragon") continue;
+          if (!tilesConnected(level, pos, j, hazard)) continue;
+          var p;
+          if (j === from) p = [from];
+          else p = findPath(level, angles, from, j);
+          if (p) {
+            p.push(hazard);
+            if (!best || p.length < best.length) best = p;
+          }
+        }
+        return best;
+      }
+      function goalTileOf(level) {
+        for (var i = 0; i < level.tiles.length; i++) if (level.tiles[i].t === "goal") return i;
+        return -1;
+      }
+      function startTileOf(level) {
+        for (var i = 0; i < level.tiles.length; i++) if (level.tiles[i].t === "start") return i;
+        return 0;
+      }
+      /* BFS over (playerTile, rotorAngles, hasStar): returns a plan of actions or null.
+         v6.0: the star is mandatory — a plan only counts when the player reaches
+         the goal AFTER collecting the level's star. startHasStar says whether the
+         star was already collected before this search began. */
+      function solveLevel(level, startPlayer, startAngles, startHasStar) {
+        var goal = goalTileOf(level);
+        var keyOf = function (p, a, s) { return p + "|" + a.join(",") + "|" + (s ? 1 : 0); };
+        var startStar = !!startHasStar || !!level.tiles[startPlayer].star;
+        var startKey = keyOf(startPlayer, startAngles, startStar);
+        var parent = {};
+        parent[startKey] = null;
+        var queue = [{ p: startPlayer, a: startAngles.slice(), s: startStar, key: startKey }];
+        var foundKey = null;
+        while (queue.length) {
+          var cur = queue.shift();
+          if (cur.p === goal && cur.s) { foundKey = cur.key; break; }
+          var pos = tilePositions(level, cur.a);
+          var ns = neighborsOf(level, pos, cur.p);
+          var i, nk;
+          for (i = 0; i < ns.length; i++) {
+            var nsStar = cur.s || !!level.tiles[ns[i]].star;
+            nk = keyOf(ns[i], cur.a, nsStar);
+            if (!(nk in parent)) {
+              parent[nk] = { from: cur.key, action: { type: "move", to: ns[i] } };
+              queue.push({ p: ns[i], a: cur.a.slice(), s: nsStar, key: nk });
+            }
+          }
+          for (i = 0; i < level.rotors.length; i++) {
+            var na = cur.a.slice();
+            na[i] = (na[i] + 1) % 4;
+            nk = keyOf(cur.p, na, cur.s);
+            if (!(nk in parent)) {
+              parent[nk] = { from: cur.key, action: { type: "rotate", rotor: i } };
+              queue.push({ p: cur.p, a: na, s: cur.s, key: nk });
+            }
+          }
+        }
+        if (!foundKey) return null;
+        var plan = [], k = foundKey;
+        while (parent[k]) { plan.unshift(parent[k].action); k = parent[k].from; }
+        return plan;
+      }
+      /*GAME-LOGIC-END*/
+    </script>
+    <script>
+      (function () {
+        "use strict";
+        /* ================= helpers ================= */
+        function $(id) { return document.getElementById(id); }
+        function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+        function lerp(a, b, t) { return a + (b - a) * t; }
+        function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+        function pointInPoly(px, py, poly) {
+          var inside = false;
+          for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            var xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+            if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) inside = !inside;
+          }
+          return inside;
+        }
+
+        /* ================= audio (synthesized, no files) ================= */
+        var audioCtx = null, muted = false;
+        function ensureAudio() {
+          if (muted) return null;
+          if (!audioCtx) {
+            try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          return audioCtx;
+        }
+        function tone(freq, dur, type, vol, delay, slideTo) {
+          var ctx = ensureAudio(); if (!ctx) return;
+          var t = ctx.currentTime + (delay || 0);
+          var o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = type || "sine";
+          o.frequency.setValueAtTime(freq, t);
+          if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(t); o.stop(t + dur + 0.05);
+        }
+        /* v5.0: explosion = filtered noise burst + deep sub-bass boom, all synthesized. */
+        function noiseBurst(dur, vol, delay) {
+          var ctx = ensureAudio(); if (!ctx) return;
+          var t0 = ctx.currentTime + (delay || 0);
+          var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+          var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          var d = buf.getChannelData(0);
+          for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.35);
+          var src = ctx.createBufferSource(); src.buffer = buf;
+          var f = ctx.createBiquadFilter(); f.type = "lowpass";
+          f.frequency.setValueAtTime(1200, t0);
+          f.frequency.exponentialRampToValueAtTime(52, t0 + dur);
+          var g = ctx.createGain();
+          g.gain.setValueAtTime(vol, t0);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          src.connect(f); f.connect(g); g.connect(ctx.destination);
+          src.start(t0);
+        }
+        var sfx = {
+          explosion: function () {
+            noiseBurst(1.9, 0.55, 0);
+            noiseBurst(0.9, 0.30, 0.14);
+            tone(96, 1.7, "sine", 0.42, 0, 30);
+            tone(57, 2.1, "triangle", 0.30, 0.05, 25);
+          },
+          step: function () { tone(470 + Math.random() * 70, 0.09, "triangle", 0.055); },
+          rotate: function () { tone(270, 0.34, "sine", 0.10, 0, 640); },
+          star: function () { tone(880, 0.12, "sine", 0.12); tone(1318, 0.24, "sine", 0.12, 0.09); },
+          win: function () { var n = [523, 659, 784, 1047]; for (var i = 0; i < n.length; i++) tone(n[i], 0.3, "triangle", 0.12, i * 0.11); },
+          denied: function () { tone(165, 0.15, "square", 0.045); },
+          portal: function () { tone(660, 0.35, "triangle", 0.12, 0, 150); tone(330, 0.5, "sine", 0.10, 0.1, 70); },
+          tick: function () { tone(1020, 0.06, "square", 0.05); },
+          timeout: function () { tone(740, 0.5, "triangle", 0.12, 0, 180); tone(520, 0.42, "sine", 0.09, 0.1, 130); },
+          roar: function () { tone(150, 0.42, "sawtooth", 0.05, 0, 62); tone(96, 0.42, "triangle", 0.06, 0.02, 55); },
+          die: function () { tone(520, 0.55, "triangle", 0.12, 0, 105); tone(392, 0.4, "sine", 0.08, 0.12, 98); },
+          tap: function () { tone(660, 0.05, "sine", 0.05); },
+          /* Edição Diversão: rewards & surprises */
+          coin: function () { tone(1180, 0.09, "sine", 0.11); tone(1560, 0.20, "sine", 0.11, 0.07); },
+          combo: function (n) { var b = 700 + n * 90; tone(b, 0.10, "triangle", 0.11); tone(b * 1.5, 0.18, "triangle", 0.11, 0.07); },
+          powerup: function () { var n = [523, 659, 784, 1047, 1318]; for (var i = 0; i < n.length; i++) tone(n[i], 0.16, "square", 0.055, i * 0.06); },
+          shieldUp: function () { tone(392, 0.14, "sine", 0.10); tone(587, 0.14, "sine", 0.10, 0.09); tone(784, 0.26, "sine", 0.11, 0.18); },
+          shieldBreak: function () { tone(880, 0.12, "square", 0.07, 0, 440); tone(440, 0.30, "triangle", 0.10, 0.08, 180); noiseBurst(0.35, 0.16, 0); },
+          surprise: function () { tone(1047, 0.10, "triangle", 0.10); tone(784, 0.10, "triangle", 0.10, 0.09); tone(1047, 0.10, "triangle", 0.10, 0.18); tone(1568, 0.28, "triangle", 0.11, 0.27); }
+        };
+
+        /* ================= state ================= */
+        var canvas = $("game"), ctx = canvas.getContext("2d");
+        var W = 0, H = 0;
+        var state = null;
+        var completed = {};          // levelIndex -> true
+        var starBank = {};           // levelIndex -> {tileId: true}
+        /* Edição Diversão: score, combos, light orbs, surprise boxes and the magic shield.
+           Orb/gift tile ids per level (indices into level.tiles). Flags are applied
+           to the tiles in loadLevel; the pure puzzle logic ignores them. */
+        var LEVEL_EXTRAS = [
+          { orbs: [1, 2, 6], gift: 4 },
+          { orbs: [1, 4, 10], gift: 5 },
+          { orbs: [1, 2, 6], gift: 3 },
+          { orbs: [1, 9, 14], gift: 6 },
+          { orbs: [1, 6, 13], gift: 9 },
+          { orbs: [1, 4, 10], gift: 5 },
+          { orbs: [1, 5, 9], gift: 6 },
+          { orbs: [1, 7, 12], gift: 2 },
+          { orbs: [1, 5, 13], gift: 7 }
+        ];
+        var score = 0;               // total points of the whole adventure
+        var orbBank = {};            // levelIndex -> {tileId: true} (collected orbs, kept across retries)
+        var giftBank = {};           // levelIndex -> true (surprise box already opened)
+        var combo = 0, lastCollectAt = -1e9;
+        var shield = false;          // magic shield: saves the princess from ONE hazard
+        var floatTexts = [];         // floating "+100" score popups drawn on the canvas
+        var orbDouble = false;       // surprise event: orbs worth double in this attempt
+        var trailAcc = 0;
+        var lives = 3;               // v3.0: the princess has 3 lives for the whole adventure
+        var TIME_LIMIT = 10000;      // v4.0: 10 seconds per level to reach the door
+        var STAR_REMINDER = " Não esqueça: pegue a <strong>estrela</strong> antes de entrar no <strong>portal final</strong> — sem ela, a princesa perde uma vida!"; // v6.0
+        var timeLeft = TIME_LIMIT;
+        var lastTimerShown = -1, lastTickSec = -1;
+        var anim = { walk: null, rot: null, death: null, eruption: null };
+        var particles = [];
+        var lavaBlobs = [];          // v5.0: molten lava flying out of the volcano
+        var tilePolys = [];
+        var lastPos = [];
+        var hintTiles = [], hintCrank = -1, hintUntil = 0;
+        var deniedUntil = 0, winTimer = null, tipToken = 0;
+        var cam = { u: 30, cx: 0, cy: 0 };
+        var deco = [];
+        (function makeDeco() {
+          for (var i = 0; i < 26; i++) deco.push({ fx: Math.random(), fy: Math.random() * 0.75, s: 2 + Math.random() * 4, ph: Math.random() * 6.28, sp: 0.2 + Math.random() * 0.5 });
+        })();
+
+        function initialAngles(level) { return level.rotors.map(function (r) { return r.angle; }); }
+        function totalStarTiles() { var n = 0; LEVELS.forEach(function (l) { l.tiles.forEach(function (t) { if (t.star) n++; }); }); return n; }
+        function totalStars() { var n = 0; for (var k in starBank) { for (var t in starBank[k]) n++; } return n; }
+        /* ===== Edição Diversão helpers ===== */
+        function totalOrbTiles() { var n = 0; LEVEL_EXTRAS.forEach(function (e) { n += e.orbs.length; }); return n; }
+        function totalOrbs() { var n = 0; for (var k in orbBank) { for (var t in orbBank[k]) n++; } return n; }
+        function levelOrbTotal() { return state ? LEVEL_EXTRAS[state.levelIndex].orbs.length : 0; }
+        function levelOrbGot() { if (!state) return 0; var b = orbBank[state.levelIndex] || {}; var n = 0; for (var t in b) n++; return n; }
+        function comboMult() { return 1 + Math.min(4, Math.max(0, combo - 1)) * 0.5; }
+        function bumpCombo() {
+          var now = performance.now();
+          combo = (now - lastCollectAt <= 4000) ? combo + 1 : 1;
+          lastCollectAt = now;
+          return combo;
+        }
+        function spawnFloat(text, wx, wy, color, big) {
+          var c = project(wx);
+          floatTexts.push({ x: c.x, y: c.y - cam.u * 1.05, text: text, color: color || "#b57f16", life: 1, big: !!big });
+          if (floatTexts.length > 14) floatTexts.shift();
+        }
+        function addScore(base, wx, label) {
+          var pts = Math.round(base * comboMult());
+          score += pts;
+          if (wx) spawnFloat("+" + pts + (label ? " " + label : ""), wx, null, "#b57f16", combo >= 3);
+          updateHUD();
+          return pts;
+        }
+
+        function loadLevel(idx) {
+          var level = LEVELS[idx];
+          var extras = LEVEL_EXTRAS[idx];
+          if (extras) {
+            level.tiles.forEach(function (t) { t.orb = false; t.gift = false; });
+            extras.orbs.forEach(function (id) { if (level.tiles[id]) level.tiles[id].orb = true; });
+            if (level.tiles[extras.gift]) level.tiles[extras.gift].gift = true;
+          }
+          var stars = new Set();
+          if (starBank[idx]) for (var t in starBank[idx]) stars.add(parseInt(t, 10));
+          var orbs = new Set();
+          if (orbBank[idx]) for (var t2 in orbBank[idx]) orbs.add(parseInt(t2, 10));
+          state = { levelIndex: idx, level: level, angles: initialAngles(level), player: startTileOf(level), stars: stars, orbs: orbs, giftOpened: !!giftBank[idx], moves: 0, won: false };
+          anim.walk = null; anim.rot = null; anim.death = null; anim.eruption = null;
+          hintTiles = []; hintCrank = -1; hintUntil = 0;
+          particles.length = 0;
+          lavaBlobs.length = 0;
+          floatTexts.length = 0;
+          combo = 0; lastCollectAt = -1e9;
+          orbDouble = false;
+          timeLeft = TIME_LIMIT;
+          /* Surprise event at the start of the attempt: bonus time, double orbs,
+             a free shield — or a calm start. */
+          var surpriseMsg = "";
+          var roll = Math.random();
+          if (roll < 0.20) {
+            timeLeft += 3000;
+            surpriseMsg = " <strong>Evento surpresa: +3 segundos de tempo bônus!</strong>";
+          } else if (roll < 0.36) {
+            orbDouble = true;
+            surpriseMsg = " <strong>Evento surpresa: os Orbes de Luz valem o DOBRO nesta fase!</strong>";
+          } else if (roll < 0.48 && !shield) {
+            shield = true;
+            surpriseMsg = " <strong>Evento surpresa: a Princesa Lume ganhou um Escudo Mágico!</strong>";
+          }
+          if (surpriseMsg && audioCtx) sfx.surprise();
+          lastTimerShown = -1; lastTickSec = -1;
+          updateTimerHUD();
+          if (winTimer) { clearTimeout(winTimer); winTimer = null; }
+          $("winOverlay").hidden = true;
+          $("gameOverOverlay").hidden = true;
+          computeCamera();
+          updateHUD();
+          setTip(level.tip + (levelStarCollected() ? "" : STAR_REMINDER) + surpriseMsg);
+        }
+
+        /* ================= camera / projection ================= */
+        function project(p) {
+          return { x: cam.cx + (p.x - p.y) * cam.u, y: cam.cy + ((p.x + p.y) * 0.5 - p.z * 0.92) * cam.u };
+        }
+        function computeCamera() {
+          if (!state) return;
+          var level = state.level, tr = tileRotorMap(level);
+          var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+          level.tiles.forEach(function (tile, i) {
+            var pts = [{ x: tile.x, y: tile.y, z: tile.z }];
+            var r = tr[i];
+            if (r >= 0) {
+              var rot = level.rotors[r];
+              for (var a = 1; a < 4; a++) {
+                var rp = rotatePoint(tile.x, tile.y, rot.pivot[0], rot.pivot[1], a);
+                pts.push({ x: rp[0], y: rp[1], z: tile.z });
+              }
+            }
+            pts.forEach(function (p) {
+              var sx = p.x - p.y, sy = (p.x + p.y) * 0.5 - p.z * 0.92;
+              minX = Math.min(minX, sx - 1.05); maxX = Math.max(maxX, sx + 1.05);
+              minY = Math.min(minY, sy - 0.55); maxY = Math.max(maxY, sy + 1.75);
+            });
+          });
+          var topReserve = 118, botReserve = 128;
+          var availW = Math.max(180, W - 14), availH = Math.max(180, H - topReserve - botReserve);
+          var u = Math.min(availW / (maxX - minX), availH / (maxY - minY));
+          cam.u = clamp(u, 13, 52);
+          cam.cx = W / 2 - ((minX + maxX) / 2) * cam.u;
+          cam.cy = topReserve + availH / 2 - ((minY + maxY) / 2) * cam.u;
+        }
+        function resize() {
+          var dpr = Math.min(2, window.devicePixelRatio || 1);
+          W = window.innerWidth; H = window.innerHeight;
+          canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+          canvas.style.width = W + "px"; canvas.style.height = H + "px";
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          computeCamera();
+        }
+        window.addEventListener("resize", resize);
+
+        /* ================= positions with animation ================= */
+        function displayPositions() {
+          var level = state.level, tr = tileRotorMap(level);
+          return level.tiles.map(function (tile, i) {
+            var r = tr[i];
+            if (r < 0) return { x: tile.x, y: tile.y, z: tile.z };
+            var rot = level.rotors[r];
+            var ang = state.angles[r];
+            if (anim.rot && anim.rot.rotor === r) ang = anim.rot.from + (anim.rot.to - anim.rot.from) * anim.rot.e;
+            var th = ang * Math.PI / 2, dx = tile.x - rot.pivot[0], dy = tile.y - rot.pivot[1];
+            var c = Math.cos(th), s = Math.sin(th);
+            return { x: rot.pivot[0] + dx * c - dy * s, y: rot.pivot[1] + dx * s + dy * c, z: tile.z };
+          });
+        }
+        function crankAngle(r) {
+          var ang = state.angles[r];
+          if (anim.rot && anim.rot.rotor === r) ang = anim.rot.from + (anim.rot.to - anim.rot.from) * anim.rot.e;
+          return ang * Math.PI / 2;
+        }
+        function playerLogical(pos) {
+          if (anim.walk) {
+            var w = anim.walk;
+            var a = pos[w.path[w.seg]], b = pos[w.path[w.seg + 1]];
+            var t = ease(clamp(w.t, 0, 1));
+            return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), hop: Math.sin(clamp(w.t, 0, 1) * Math.PI) };
+          }
+          var p = pos[state.player];
+          return { x: p.x, y: p.y, z: p.z, hop: 0 };
+        }
+
+        /* ================= drawing ================= */
+        function poly(pts, fill) {
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+          ctx.closePath();
+          ctx.fillStyle = fill; ctx.fill();
+        }
+        function starPath(cx, cy, r) {
+          ctx.beginPath();
+          for (var i = 0; i < 10; i++) {
+            var ang = -Math.PI / 2 + i * Math.PI / 5;
+            var rad = i % 2 === 0 ? r : r * 0.45;
+            var x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+        }
+        function drawBackground(now) {
+          var pal = state.level.palette;
+          var g = ctx.createLinearGradient(0, 0, 0, H);
+          g.addColorStop(0, pal.sky1); g.addColorStop(1, pal.sky2);
+          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+          // soft sun / moon
+          ctx.beginPath();
+          ctx.arc(W * 0.82, H * 0.16, Math.min(W, H) * 0.075, 0, 6.29);
+          ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.fill();
+          ctx.beginPath();
+          ctx.arc(W * 0.82, H * 0.16, Math.min(W, H) * 0.05, 0, 6.29);
+          ctx.fillStyle = "rgba(255,255,255,0.5)"; ctx.fill();
+          // drifting sparkles
+          ctx.fillStyle = "rgba(255,255,255,0.55)";
+          deco.forEach(function (d) {
+            var x = ((d.fx + now * 0.000008 * d.sp) % 1) * W;
+            var y = d.fy * H + Math.sin(now / 1600 + d.ph) * 6;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4);
+            ctx.fillRect(-d.s / 2, -d.s / 2, d.s, d.s);
+            ctx.restore();
+          });
+          // Edição Diversão: a shooting star streaks by every few seconds
+          var cyc = (now % 7000) / 7000;
+          if (cyc < 0.09) {
+            var t = cyc / 0.09;
+            var mx = W * (0.15 + 0.55 * t), my = H * (0.08 + 0.16 * t);
+            var mg = ctx.createLinearGradient(mx, my, mx - 90, my - 45);
+            mg.addColorStop(0, "rgba(255,255,255,0.9)");
+            mg.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.strokeStyle = mg; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - 90, my - 45); ctx.stroke();
+            ctx.beginPath(); ctx.arc(mx, my, 2.6, 0, 6.29);
+            ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.fill();
+          }
+        }
+        function drawFloatTexts(dt) {
+          for (var i = floatTexts.length - 1; i >= 0; i--) {
+            var f = floatTexts[i];
+            f.y -= 0.028 * dt;
+            f.life -= dt / 1150;
+            if (f.life <= 0) { floatTexts.splice(i, 1); continue; }
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, f.life * 1.6);
+            ctx.font = (f.big ? "900 21px" : "800 16px") + " ui-rounded, 'Avenir Next', 'Segoe UI', system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,253,246,0.85)";
+            ctx.strokeText(f.text, f.x, f.y);
+            ctx.fillStyle = f.color;
+            ctx.fillText(f.text, f.x, f.y);
+            ctx.restore();
+          }
+        }
+        /* ================= v5.0: the volcano eruption ================= */
+        function volcanoGeom() {
+          var m = Math.min(W, H);
+          var baseY = H * 0.74;
+          return { cx: W * 0.5, baseY: baseY, topY: baseY - m * 0.40, halfBase: m * 0.36, halfTop: m * 0.085 };
+        }
+        function drawVolcano(now) {
+          var g = volcanoGeom();
+          var grow = ease(clamp(anim.eruption.elapsed / 320, 0, 1));
+          var topY = lerp(g.baseY + 6, g.topY, grow);
+          var hb = g.halfBase * (0.35 + 0.65 * grow), ht = g.halfTop * grow + 2;
+          // smoke puffs rising from the crater
+          for (var s = 0; s < 6; s++) {
+            var ph = ((now / 950 + s * 0.37) % 1);
+            var sx = g.cx + Math.sin(s * 4.7 + now / 700) * g.halfTop * (0.7 + ph * 1.6);
+            var sy = topY - ph * Math.min(W, H) * 0.17;
+            ctx.beginPath();
+            ctx.arc(sx, sy, (5 + ph * 26) * grow + 2, 0, 6.29);
+            ctx.fillStyle = "rgba(66,54,62," + (0.34 * (1 - ph)).toFixed(3) + ")";
+            ctx.fill();
+          }
+          // cone
+          ctx.beginPath();
+          ctx.moveTo(g.cx - hb, g.baseY);
+          ctx.lineTo(g.cx - ht, topY);
+          ctx.lineTo(g.cx + ht, topY);
+          ctx.lineTo(g.cx + hb, g.baseY);
+          ctx.closePath();
+          var grad = ctx.createLinearGradient(g.cx - hb, 0, g.cx + hb, 0);
+          grad.addColorStop(0, "#5d4034");
+          grad.addColorStop(0.5, "#7d5741");
+          grad.addColorStop(1, "#453026");
+          ctx.fillStyle = grad; ctx.fill();
+          // lava streams running down the cone
+          ctx.strokeStyle = "#ff7a1f"; ctx.lineCap = "round"; ctx.globalAlpha = 0.85;
+          [-0.55, -0.2, 0.25, 0.6].forEach(function (f, k) {
+            var off = Math.sin(now / 260 + k * 1.9) * 3;
+            ctx.lineWidth = Math.max(2, cam.u * 0.07);
+            ctx.beginPath();
+            ctx.moveTo(g.cx + f * ht * 1.4, topY + 2);
+            ctx.quadraticCurveTo(g.cx + f * hb * 0.5 + off, (topY + g.baseY) / 2, g.cx + f * hb * 0.82, g.baseY - 2);
+            ctx.stroke();
+          });
+          ctx.globalAlpha = 1;
+          // glowing crater
+          var pulse = 0.75 + 0.25 * Math.sin(now / 90);
+          var cg = ctx.createRadialGradient(g.cx, topY, 1, g.cx, topY, Math.max(4, ht * 1.6));
+          cg.addColorStop(0, "rgba(255,224,110," + pulse.toFixed(3) + ")");
+          cg.addColorStop(0.55, "rgba(255,122,31,0.95)");
+          cg.addColorStop(1, "rgba(214,60,20,0.9)");
+          ctx.beginPath();
+          ctx.ellipse(g.cx, topY, ht * 1.3, Math.max(2, ht * 0.5), 0, 0, 6.29);
+          ctx.fillStyle = cg; ctx.fill();
+        }
+        function spawnLavaBlob(cx, cy, burst) {
+          var a = -Math.PI / 2 + (Math.random() - 0.5) * 2.3; // mostly up, spraying to every side
+          var sp = (0.26 + Math.random() * 0.52) * (burst ? 1.3 : 1);
+          lavaBlobs.push({
+            x: cx + (Math.random() - 0.5) * cam.u * 0.7,
+            y: cy,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            r: 2.5 + Math.random() * 5.5,
+            warm: Math.random() > 0.5
+          });
+        }
+        function stepLavaBlobs(dt) {
+          for (var i = lavaBlobs.length - 1; i >= 0; i--) {
+            var b = lavaBlobs[i];
+            b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 0.00085 * dt;
+            if (b.y > H + 60 || b.x < -70 || b.x > W + 70) lavaBlobs.splice(i, 1);
+          }
+        }
+        function drawLavaBlobs() {
+          lavaBlobs.forEach(function (b) {
+            var g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 2.2);
+            g.addColorStop(0, "rgba(255,220,90,0.95)");
+            g.addColorStop(0.4, "rgba(255,122,31,0.9)");
+            g.addColorStop(1, "rgba(214,60,20,0)");
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 2.2, 0, 6.29); ctx.fill();
+            ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.29);
+            ctx.fillStyle = b.warm ? "#ff8a2a" : "#ff6a1a"; ctx.fill();
+          });
+        }
+        function drawTile(i, pos, now, crankDraws, dragonDraws, lavaDraws) {
+          var level = state.level, tile = level.tiles[i], pal = level.palette, u = cam.u;
+          var c = project(pos);
+          var hw = u, hh = u * 0.5, depth = u * 0.62;
+          var top = [[c.x, c.y - hh], [c.x + hw, c.y], [c.x, c.y + hh], [c.x - hw, c.y]];
+          var left = [[c.x - hw, c.y], [c.x, c.y + hh], [c.x, c.y + hh + depth], [c.x - hw, c.y + depth]];
+          var right = [[c.x, c.y + hh], [c.x + hw, c.y], [c.x + hw, c.y + depth], [c.x, c.y + hh + depth]];
+          tilePolys[i] = { top: top, left: left, right: right };
+          if (tile.t === "lava") {
+            poly(left, "#5d3527"); poly(right, "#452418");
+            // glowing bubbling lava surface
+            var lg = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, hw * 1.05);
+            lg.addColorStop(0, "#ffd23d");
+            lg.addColorStop(0.45, "#ff7a1f");
+            lg.addColorStop(1, "#d63c14");
+            poly(top, lg);
+            // dark crust patches
+            ctx.fillStyle = "rgba(90,30,16,0.5)";
+            [[-0.42, -0.10, 0.20], [0.38, 0.16, 0.24], [0.05, -0.28, 0.14]].forEach(function (p, k) {
+              ctx.beginPath();
+              ctx.ellipse(c.x + p[0] * hw, c.y + p[1] * hh, u * p[2], u * p[2] * 0.5, 0, 0, 6.29);
+              ctx.fill();
+            });
+            // bubbles
+            for (var b = 0; b < 3; b++) {
+              var bx = c.x + Math.sin(i * 12.9 + b * 2.4) * hw * 0.48;
+              var by = c.y + Math.cos(i * 7.3 + b * 1.9) * hh * 0.5;
+              var br = u * (0.055 + 0.028 * Math.sin(now / 480 + i * 2 + b * 2.1));
+              ctx.beginPath(); ctx.arc(bx, by, Math.max(1, br), 0, 6.29);
+              ctx.fillStyle = "rgba(255,226,130,0.9)"; ctx.fill();
+              ctx.strokeStyle = "rgba(160,50,10,0.45)"; ctx.lineWidth = 1; ctx.stroke();
+            }
+            lavaDraws.push({ c: c });
+            return;
+          }
+          poly(left, pal.left); poly(right, pal.right); poly(top, pal.top);
+          if (tile.t === "dragon") {
+            // perch ring under the dragon
+            ctx.beginPath();
+            ctx.ellipse(c.x, c.y + u * 0.05, u * 0.52, u * 0.26, 0, 0, 6.29);
+            ctx.strokeStyle = pal.deep; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(1.6, u * 0.06); ctx.stroke(); ctx.globalAlpha = 1;
+            dragonDraws.push({ i: i, c: c });
+          }
+          // subtle top edge
+          ctx.beginPath();
+          ctx.moveTo(top[0][0], top[0][1]); ctx.lineTo(top[1][0], top[1][1]); ctx.lineTo(top[2][0], top[2][1]); ctx.lineTo(top[3][0], top[3][1]);
+          ctx.closePath();
+          ctx.strokeStyle = "rgba(60,40,30,0.10)"; ctx.lineWidth = 1; ctx.stroke();
+
+          if (tile.t === "stair") {
+            ctx.strokeStyle = "rgba(50,35,60,0.35)"; ctx.lineWidth = Math.max(1.4, u * 0.055); ctx.lineCap = "round";
+            [0.28, 0.52, 0.76].forEach(function (f) {
+              ctx.beginPath();
+              ctx.moveTo(c.x - hw * (1 - f), c.y - hh * f + hh * 0.14);
+              ctx.lineTo(c.x + hw * (1 - f), c.y - hh * f + hh * 0.14);
+              ctx.stroke();
+            });
+          }
+          if (tile.t === "start") {
+            ctx.beginPath();
+            ctx.moveTo(c.x, c.y - hh * 0.55); ctx.lineTo(c.x + hw * 0.55, c.y); ctx.lineTo(c.x, c.y + hh * 0.55); ctx.lineTo(c.x - hw * 0.55, c.y);
+            ctx.closePath();
+            ctx.strokeStyle = pal.accent; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(1.5, u * 0.05); ctx.stroke(); ctx.globalAlpha = 1;
+          }
+          if (hintTiles.indexOf(i) >= 0 && now < hintUntil) {
+            ctx.globalAlpha = 0.30 + 0.16 * Math.sin(now / 160);
+            poly(top, pal.accent);
+            ctx.globalAlpha = 1;
+          }
+          if (tile.t === "goal") drawGoal(c, u, pal, now);
+          if (tile.star && !state.stars.has(i)) {
+            var bobY = Math.sin(now / 420 + i) * u * 0.05;
+            ctx.save();
+            ctx.shadowColor = "rgba(242,179,61,0.8)"; ctx.shadowBlur = 12;
+            starPath(c.x, c.y - u * 0.34 + bobY, u * 0.30);
+            ctx.fillStyle = "#ffcf4d"; ctx.fill();
+            ctx.restore();
+            starPath(c.x, c.y - u * 0.34 + bobY, u * 0.30);
+            ctx.strokeStyle = "rgba(146,94,10,0.55)"; ctx.lineWidth = 1.2; ctx.stroke();
+          }
+          /* Edição Diversão: glowing Light Orb (points + combo) */
+          if (tile.orb && !state.orbs.has(i)) {
+            var obob = Math.sin(now / 330 + i * 1.7) * u * 0.06;
+            var oy = c.y - u * 0.30 + obob;
+            var og = ctx.createRadialGradient(c.x, oy, 1, c.x, oy, u * 0.42);
+            og.addColorStop(0, "rgba(190,245,255,0.95)");
+            og.addColorStop(0.45, "rgba(110,216,239,0.75)");
+            og.addColorStop(1, "rgba(110,216,239,0)");
+            ctx.fillStyle = og;
+            ctx.beginPath(); ctx.arc(c.x, oy, u * 0.42, 0, 6.29); ctx.fill();
+            ctx.save();
+            ctx.shadowColor = "rgba(110,216,239,0.9)"; ctx.shadowBlur = 10;
+            ctx.beginPath(); ctx.arc(c.x, oy, u * 0.16, 0, 6.29);
+            ctx.fillStyle = "#8fe6f7"; ctx.fill();
+            ctx.restore();
+            ctx.beginPath(); ctx.arc(c.x - u * 0.05, oy - u * 0.05, u * 0.05, 0, 6.29);
+            ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.fill();
+          }
+          /* Edição Diversão: the golden surprise box */
+          if (tile.gift && !state.giftOpened) {
+            var gbob = Math.abs(Math.sin(now / 300 + i)) * u * 0.05;
+            var gx = c.x, gy = c.y - u * 0.16 - gbob;
+            var gw = u * 0.44, gh = u * 0.34;
+            var gpulse = 0.6 + 0.4 * Math.sin(now / 240 + i);
+            var gg = ctx.createRadialGradient(gx, gy, 1, gx, gy, u * 0.62);
+            gg.addColorStop(0, "rgba(255,214,90," + (0.5 * gpulse).toFixed(3) + ")");
+            gg.addColorStop(1, "rgba(255,214,90,0)");
+            ctx.fillStyle = gg;
+            ctx.fillRect(gx - u * 0.62, gy - u * 0.62, u * 1.24, u * 1.24);
+            ctx.fillStyle = "#e8a33d";
+            ctx.fillRect(gx - gw / 2, gy - gh / 2, gw, gh);
+            ctx.fillStyle = "#c77f22";
+            ctx.fillRect(gx - gw / 2, gy - gh / 2, gw, gh * 0.30);
+            ctx.fillStyle = "#ffe9a8";
+            ctx.fillRect(gx - u * 0.045, gy - gh / 2, u * 0.09, gh);
+            ctx.strokeStyle = "rgba(120,70,10,0.6)"; ctx.lineWidth = 1.3;
+            ctx.strokeRect(gx - gw / 2, gy - gh / 2, gw, gh);
+            // bow
+            ctx.strokeStyle = "#fff3c4"; ctx.lineWidth = Math.max(1.6, u * 0.05);
+            ctx.beginPath(); ctx.arc(gx - u * 0.08, gy - gh / 2 - u * 0.05, u * 0.07, 0, 6.29); ctx.stroke();
+            ctx.beginPath(); ctx.arc(gx + u * 0.08, gy - gh / 2 - u * 0.05, u * 0.07, 0, 6.29); ctx.stroke();
+          }
+          // remember crank tiles to draw after all tiles
+          level.rotors.forEach(function (r, ri) { if (r.crank === i) crankDraws.push({ r: ri, c: c }); });
+        }
+        function drawGoal(c, u, pal, now) {
+          var pulse = 0.5 + 0.18 * Math.sin(now / 300);
+          // glow
+          var g = ctx.createRadialGradient(c.x, c.y - u * 0.35, 2, c.x, c.y - u * 0.35, u * 0.95);
+          g.addColorStop(0, "rgba(255,230,150," + (0.5 * pulse + 0.25) + ")");
+          g.addColorStop(1, "rgba(255,230,150,0)");
+          ctx.fillStyle = g;
+          ctx.fillRect(c.x - u, c.y - u * 1.35, u * 2, u * 1.9);
+          // door glow panel
+          ctx.fillStyle = "rgba(255,236,170,0.85)";
+          ctx.beginPath();
+          ctx.moveTo(c.x - u * 0.26, c.y + u * 0.06);
+          ctx.lineTo(c.x - u * 0.26, c.y - u * 0.52);
+          ctx.quadraticCurveTo(c.x, c.y - u * 0.78, c.x + u * 0.26, c.y - u * 0.52);
+          ctx.lineTo(c.x + u * 0.26, c.y + u * 0.06);
+          ctx.closePath(); ctx.fill();
+          // arch frame
+          ctx.strokeStyle = pal.accent; ctx.lineWidth = Math.max(2.5, u * 0.11); ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(c.x - u * 0.34, c.y + u * 0.08);
+          ctx.lineTo(c.x - u * 0.34, c.y - u * 0.55);
+          ctx.quadraticCurveTo(c.x, c.y - u * 0.92, c.x + u * 0.34, c.y - u * 0.55);
+          ctx.lineTo(c.x + u * 0.34, c.y + u * 0.08);
+          ctx.stroke();
+          // sparkles
+          ctx.fillStyle = "rgba(255,244,190,0.9)";
+          for (var k = 0; k < 3; k++) {
+            var a = now / 700 + k * 2.1;
+            var sx = c.x + Math.cos(a) * u * 0.5, sy = c.y - u * 0.4 + Math.sin(a) * u * 0.3;
+            ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.PI / 4);
+            var s = u * 0.07; ctx.fillRect(-s / 2, -s / 2, s, s); ctx.restore();
+          }
+        }
+        function drawCrank(cd, now) {
+          var u = cam.u, c = cd.c, pal = state.level.palette;
+          if (hintCrank === cd.r && now < hintUntil) {
+            ctx.beginPath();
+            ctx.arc(c.x, c.y - u * 0.1, u * (0.52 + 0.06 * Math.sin(now / 150)), 0, 6.29);
+            ctx.strokeStyle = pal.accent; ctx.lineWidth = 3; ctx.globalAlpha = 0.85; ctx.stroke(); ctx.globalAlpha = 1;
+          }
+          // base post
+          ctx.beginPath(); ctx.arc(c.x, c.y - u * 0.06, u * 0.15, 0, 6.29);
+          ctx.fillStyle = pal.deep; ctx.fill();
+          // wheel
+          var th = crankAngle(cd.r);
+          ctx.strokeStyle = "#f2b33d"; ctx.lineWidth = Math.max(2.5, u * 0.09); ctx.lineCap = "round";
+          for (var k = 0; k < 3; k++) {
+            var a = th + k * 2.094;
+            var ex = c.x + Math.cos(a) * u * 0.34, ey = c.y - u * 0.06 + Math.sin(a) * u * 0.17;
+            ctx.beginPath(); ctx.moveTo(c.x, c.y - u * 0.06); ctx.lineTo(ex, ey); ctx.stroke();
+            ctx.beginPath(); ctx.arc(ex, ey, u * 0.085, 0, 6.29); ctx.fillStyle = "#f2b33d"; ctx.fill();
+            ctx.strokeStyle = "#f2b33d";
+          }
+          ctx.beginPath(); ctx.arc(c.x, c.y - u * 0.06, u * 0.10, 0, 6.29);
+          ctx.fillStyle = "#ffe1a1"; ctx.fill();
+          ctx.strokeStyle = "rgba(146,94,10,0.6)"; ctx.lineWidth = 1.4; ctx.stroke();
+        }
+        function drawDragon(d, now) {
+          var u = cam.u, c = d.c;
+          var cxp = c.x;
+          var by = c.y + u * 0.18 + Math.sin(now / 520 + d.i * 2.1) * u * 0.02;
+          var flap = Math.sin(now / 230 + d.i * 1.3) * 0.30;
+          // shadow
+          ctx.beginPath(); ctx.ellipse(c.x, c.y + u * 0.18, u * 0.36, u * 0.12, 0, 0, 6.29);
+          ctx.fillStyle = "rgba(35,22,55,0.22)"; ctx.fill();
+          // tail curling on the right
+          ctx.strokeStyle = "#b8433a"; ctx.lineWidth = Math.max(2, u * 0.11); ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(cxp + u * 0.20, by - u * 0.12);
+          ctx.quadraticCurveTo(cxp + u * 0.55, by - u * 0.14, cxp + u * 0.47, by - u * 0.40);
+          ctx.stroke();
+          ctx.save();
+          ctx.translate(cxp + u * 0.47, by - u * 0.42); ctx.rotate(Math.PI / 4);
+          var ts = u * 0.11; ctx.fillStyle = "#b8433a"; ctx.fillRect(-ts / 2, -ts / 2, ts, ts);
+          ctx.restore();
+          // wing flapping behind the body
+          ctx.save();
+          ctx.translate(cxp + u * 0.06, by - u * 0.52);
+          ctx.rotate(-0.35 - flap);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(u * 0.30, -u * 0.36, u * 0.56, -u * 0.34);
+          ctx.quadraticCurveTo(u * 0.40, -u * 0.14, u * 0.44, -u * 0.02);
+          ctx.quadraticCurveTo(u * 0.20, -u * 0.10, 0, 0);
+          ctx.closePath();
+          ctx.fillStyle = "#f2a03d"; ctx.fill();
+          ctx.strokeStyle = "rgba(146,80,10,0.55)"; ctx.lineWidth = 1.2; ctx.stroke();
+          ctx.restore();
+          // body
+          ctx.beginPath(); ctx.ellipse(cxp, by - u * 0.30, u * 0.30, u * 0.32, 0, 0, 6.29);
+          ctx.fillStyle = "#cf5346"; ctx.fill();
+          // belly
+          ctx.beginPath(); ctx.ellipse(cxp - u * 0.05, by - u * 0.24, u * 0.16, u * 0.21, 0, 0, 6.29);
+          ctx.fillStyle = "#ffe3b3"; ctx.fill();
+          ctx.strokeStyle = "rgba(180,120,60,0.45)"; ctx.lineWidth = 1.1;
+          [-0.32, -0.20].forEach(function (fy) {
+            ctx.beginPath(); ctx.ellipse(cxp - u * 0.05, by + u * fy, u * 0.13, u * 0.10, 0, 3.6, 5.8); ctx.stroke();
+          });
+          // head (facing left, toward the path)
+          var hx = cxp - u * 0.27, hy = by - u * 0.68 + Math.sin(now / 640 + d.i) * u * 0.015;
+          // horns
+          ctx.fillStyle = "#ffe3b3";
+          [[-0.08, -0.16], [0.10, -0.15]].forEach(function (o) {
+            ctx.beginPath();
+            ctx.moveTo(hx + u * o[0], hy + u * o[1]);
+            ctx.lineTo(hx + u * (o[0] + 0.05), hy - u * 0.34);
+            ctx.lineTo(hx + u * (o[0] + 0.13), hy + u * o[1] + u * 0.02);
+            ctx.closePath(); ctx.fill();
+          });
+          ctx.beginPath(); ctx.arc(hx, hy, u * 0.20, 0, 6.29);
+          ctx.fillStyle = "#cf5346"; ctx.fill();
+          // snout
+          ctx.beginPath(); ctx.ellipse(hx - u * 0.15, hy + u * 0.05, u * 0.14, u * 0.10, 0, 0, 6.29);
+          ctx.fillStyle = "#e0685c"; ctx.fill();
+          ctx.fillStyle = "rgba(90,25,20,0.7)";
+          ctx.beginPath(); ctx.arc(hx - u * 0.22, hy + u * 0.03, u * 0.02, 0, 6.29); ctx.fill();
+          // eye
+          ctx.beginPath(); ctx.arc(hx - u * 0.05, hy - u * 0.05, u * 0.058, 0, 6.29);
+          ctx.fillStyle = "#fffdf6"; ctx.fill();
+          ctx.beginPath(); ctx.arc(hx - u * 0.07, hy - u * 0.05, u * 0.030, 0, 6.29);
+          ctx.fillStyle = "#2b1c22"; ctx.fill();
+          // fire breath, in bursts
+          var phase = (now + d.i * 1700) % 3400;
+          if (phase < 560) {
+            var fx = hx - u * 0.28, fy = hy + u * 0.05;
+            var len = u * (0.5 + 0.16 * Math.sin(now / 45 + d.i));
+            var wid = u * 0.13 * (0.7 + 0.3 * Math.sin(now / 60));
+            ctx.globalAlpha = 0.85;
+            ctx.beginPath();
+            ctx.moveTo(fx, fy - wid * 0.55); ctx.lineTo(fx - len, fy); ctx.lineTo(fx, fy + wid * 0.55);
+            ctx.closePath(); ctx.fillStyle = "#ff7a1f"; ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(fx, fy - wid * 0.28); ctx.lineTo(fx - len * 0.62, fy); ctx.lineTo(fx, fy + wid * 0.28);
+            ctx.closePath(); ctx.fillStyle = "#ffd23d"; ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+        }
+        function drawCharacter(p, now) {
+          var u = cam.u, c = project(p);
+          ctx.save();
+          var shakeX = now < deniedUntil ? Math.sin(now * 0.09) * u * 0.07 : 0;
+          var bob = p.hop ? p.hop * u * 0.17 : Math.sin(now / 380) * u * 0.028;
+          var baseY = c.y + u * 0.14 - bob, cxp = c.x + shakeX;
+          if (anim.death) {
+            var de = clamp(anim.death.elapsed / 950, 0, 1);
+            if (anim.death.kind === "lava") {
+              baseY += de * u * 0.5; // sinks into the lava
+              ctx.globalAlpha = 1 - de * 0.9;
+            } else {
+              cxp += Math.sin(now * 0.08) * u * 0.05;
+              ctx.globalAlpha = 1 - de;
+            }
+          }
+          // shadow (stays on the tile)
+          ctx.beginPath(); ctx.ellipse(c.x, c.y + u * 0.17, u * 0.27, u * 0.10, 0, 0, 6.29);
+          ctx.fillStyle = "rgba(35,22,55,0.20)"; ctx.fill();
+          // dress
+          ctx.beginPath();
+          ctx.moveTo(cxp, baseY - u * 0.60);
+          ctx.quadraticCurveTo(cxp + u * 0.30, baseY - u * 0.28, cxp + u * 0.33, baseY);
+          ctx.quadraticCurveTo(cxp, baseY + u * 0.05, cxp - u * 0.33, baseY);
+          ctx.quadraticCurveTo(cxp - u * 0.30, baseY - u * 0.28, cxp, baseY - u * 0.60);
+          ctx.fillStyle = "#fffdf6"; ctx.fill();
+          ctx.strokeStyle = "rgba(90,60,90,0.18)"; ctx.lineWidth = 1.2; ctx.stroke();
+          // sash
+          ctx.beginPath();
+          ctx.moveTo(cxp - u * 0.13, baseY - u * 0.34);
+          ctx.quadraticCurveTo(cxp, baseY - u * 0.29, cxp + u * 0.13, baseY - u * 0.34);
+          ctx.strokeStyle = state.level.palette.accent; ctx.lineWidth = Math.max(1.6, u * 0.06); ctx.stroke();
+          // head + bun
+          ctx.beginPath(); ctx.arc(cxp + u * 0.10, baseY - u * 0.86, u * 0.085, 0, 6.29);
+          ctx.fillStyle = "#402b3a"; ctx.fill();
+          ctx.beginPath(); ctx.arc(cxp, baseY - u * 0.74, u * 0.165, 0, 6.29);
+          ctx.fillStyle = "#402b3a"; ctx.fill();
+          ctx.beginPath(); ctx.arc(cxp, baseY - u * 0.715, u * 0.115, 0, 6.29);
+          ctx.fillStyle = "#ffd9b8"; ctx.fill();
+          ctx.restore();
+        }
+        function spawnParticles(sx, sy, colors, n, spread) {
+          for (var i = 0; i < n; i++) {
+            var a = Math.random() * 6.29, v = (0.04 + Math.random() * 0.12) * (spread || 1);
+            particles.push({ x: sx, y: sy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.05, life: 1, decay: 0.008 + Math.random() * 0.012, color: colors[i % colors.length], size: 2.5 + Math.random() * 4 });
+          }
+        }
+        function drawParticles(dt) {
+          for (var i = particles.length - 1; i >= 0; i--) {
+            var p = particles[i];
+            p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.00035 * dt; p.life -= p.decay * dt / 16.7;
+            if (p.life <= 0) { particles.splice(i, 1); continue; }
+            ctx.save(); ctx.globalAlpha = Math.max(0, p.life); ctx.translate(p.x, p.y); ctx.rotate(Math.PI / 4);
+            ctx.fillStyle = p.color; ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+            ctx.restore();
+          }
+        }
+        function render(now) {
+          if (!state) return;
+          drawBackground(now);
+          if (anim.eruption) drawVolcano(now);
+          var pos = displayPositions();
+          lastPos = pos;
+          var order = state.level.tiles.map(function (_, i) { return i; });
+          order.sort(function (a, b) {
+            var ka = pos[a].x + pos[a].y, kb = pos[b].x + pos[b].y;
+            if (ka !== kb) return ka - kb;
+            return pos[a].z - pos[b].z;
+          });
+          var crankDraws = [], dragonDraws = [], lavaDraws = [];
+          tilePolys = [];
+          order.forEach(function (i) { drawTile(i, pos[i], now, crankDraws, dragonDraws, lavaDraws); });
+          crankDraws.forEach(function (cd) { drawCrank(cd, now); });
+          dragonDraws.forEach(function (dd) { drawDragon(dd, now); });
+          // rising embers over the lava
+          lavaDraws.forEach(function (ld) {
+            if (Math.random() < 0.016) {
+              spawnParticles(ld.c.x + (Math.random() - 0.5) * cam.u * 0.9, ld.c.y, ["#ffb03d", "#ff7a1f", "#ffd23d"], 1, 0.55);
+            }
+          });
+          drawCharacter(playerLogical(pos), now);
+          drawFloatTexts(16.7);
+          // Edição Diversão: red alert glow at the screen edges when time is almost up
+          if (state && !state.won && !anim.eruption && timeLeft > 0 && timeLeft <= 3000 && !anyOverlayOpen()) {
+            var va = 0.10 + 0.08 * Math.sin(now / 130);
+            var vg2 = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.72);
+            vg2.addColorStop(0, "rgba(226,72,61,0)");
+            vg2.addColorStop(1, "rgba(226,72,61," + va.toFixed(3) + ")");
+            ctx.fillStyle = vg2; ctx.fillRect(0, 0, W, H);
+          }
+          // v5.0: the opening flash of the blast
+          if (anim.eruption && anim.eruption.elapsed < 380) {
+            ctx.fillStyle = "rgba(255,140,40," + (0.55 * (1 - anim.eruption.elapsed / 380)).toFixed(3) + ")";
+            ctx.fillRect(0, 0, W, H);
+          }
+        }
+        /* ================= game flow ================= */
+        function levelStarCollected() {
+          if (!state) return false;
+          return state.level.tiles.some(function (t, i) { return t.star && state.stars.has(i); });
+        }
+        function collectStar(i) {
+          var level = state.level;
+          if (!level.tiles[i].star || state.stars.has(i)) return;
+          state.stars.add(i);
+          if (!starBank[state.levelIndex]) starBank[state.levelIndex] = {};
+          starBank[state.levelIndex][i] = true;
+          sfx.star();
+          var wp = lastPos[i] || { x: level.tiles[i].x, y: level.tiles[i].y, z: level.tiles[i].z };
+          var c = project(wp);
+          spawnParticles(c.x, c.y - cam.u * 0.3, ["#ffcf4d", "#ffe9a8", "#fff6da"], 12, 1);
+          var cb = bumpCombo();
+          addScore(150, wp, "estrela!");
+          if (cb >= 2) { sfx.combo(cb); spawnFloat("COMBO x" + comboMult().toFixed(1).replace(".", ",") + "!", wp, null, "#e2603f", true); }
+          updateHUD();
+          setTip("Você pegou a <strong>estrela</strong> desta fase! Agora a Princesa Lume já pode entrar no <strong>portal final</strong>.");
+        }
+        /* Edição Diversão: stepping on a Light Orb scores points (and feeds the combo). */
+        function collectOrb(i) {
+          var level = state.level;
+          if (!level.tiles[i].orb || state.orbs.has(i)) return;
+          state.orbs.add(i);
+          if (!orbBank[state.levelIndex]) orbBank[state.levelIndex] = {};
+          orbBank[state.levelIndex][i] = true;
+          var wp = lastPos[i] || { x: level.tiles[i].x, y: level.tiles[i].y, z: level.tiles[i].z };
+          var c = project(wp);
+          spawnParticles(c.x, c.y - cam.u * 0.3, ["#8fe6f7", "#6fd8ef", "#e6fbff"], 14, 1.2);
+          var cb = bumpCombo();
+          addScore((orbDouble ? 100 : 50), wp, "orbe!");
+          if (cb >= 2) { sfx.combo(cb); spawnFloat("COMBO x" + comboMult().toFixed(1).replace(".", ",") + "!", wp, null, "#e2603f", true); }
+          else sfx.coin();
+          updateHUD();
+        }
+        /* Edição Diversão: the surprise box gives ONE random reward:
+           bonus time, the magic shield, or a treasure of points. */
+        function collectGift(i) {
+          var level = state.level;
+          if (!level.tiles[i].gift || state.giftOpened) return;
+          state.giftOpened = true;
+          giftBank[state.levelIndex] = true;
+          var wp = lastPos[i] || { x: level.tiles[i].x, y: level.tiles[i].y, z: level.tiles[i].z };
+          var c = project(wp);
+          spawnParticles(c.x, c.y - cam.u * 0.3, ["#ffcf4d", "#ff8a5c", "#8fe6f7", "#fff6da"], 26, 1.7);
+          var roll = Math.random();
+          if (roll < 0.36) {
+            timeLeft += 4000;
+            lastTimerShown = -1;
+            updateTimerHUD();
+            sfx.powerup();
+            spawnFloat("+4s TEMPO!", wp, null, "#1d7a4f", true);
+            setTip("A <strong>caixa-surpresa</strong> tinha <strong>tempo extra</strong>: +4 segundos no relógio! Corre, princesa!");
+          } else if (roll < 0.68 && !shield) {
+            shield = true;
+            sfx.shieldUp();
+            spawnFloat("ESCUDO MÁGICO!", wp, null, "#1d7a4f", true);
+            setTip("A <strong>caixa-surpresa</strong> tinha um <strong>Escudo Mágico</strong>! Ele salva a Princesa Lume de <strong>um</strong> perigo — lava, dragão ou portal sem estrela — sem perder vida.");
+          } else {
+            sfx.powerup();
+            bumpCombo();
+            addScore(200, wp, "tesouro!");
+            setTip("A <strong>caixa-surpresa</strong> tinha um <strong>tesouro de pontos</strong>! Que sorte!");
+          }
+          updateHUD();
+        }
+        function collectCollectibles(i) { collectOrb(i); collectGift(i); }
+        /* Edição Diversão: the magic shield saves her from ONE hazard — no life lost,
+           she reappears at the start of the level with the clock still running. */
+        function shieldSave(kind) {
+          shield = false;
+          sfx.shieldBreak();
+          var wp = lastPos[state.player];
+          var c = project(wp);
+          spawnParticles(c.x, c.y - cam.u * 0.4, ["#7fe3ae", "#b5f0c8", "#fff6da"], 30, 1.8);
+          spawnFloat("ESCUDO SALVOU!", wp, null, "#1d7a4f", true);
+          state.player = startTileOf(state.level);
+          var sc = project(lastPos[state.player]);
+          spawnParticles(sc.x, sc.y - cam.u * 0.4, ["#7fe3ae", "#fff6da"], 16, 1.2);
+          updateHUD();
+          setTip(kind === "portal"
+            ? "O <strong>Escudo Mágico</strong> salvou a Princesa Lume do portal fechado! Ela voltou ao início <strong>sem perder vida</strong> — mas o escudo quebrou. Pegue a <strong>estrela</strong> antes de tentar de novo!"
+            : "O <strong>Escudo Mágico</strong> salvou a Princesa Lume! Ela voltou ao início <strong>sem perder vida</strong> — mas o escudo quebrou. Cuidado redobrado!");
+        }
+        function afterAction() {
+          collectStar(state.player);
+          collectCollectibles(state.player);
+          if (state.won || state.player !== goalTileOf(state.level)) return;
+          /* v6.0: the star is mandatory — reaching the final portal without the
+             level's star does NOT complete the level: the portal stays shut and
+             the princess loses, like stepping on lava or touching the dragon.
+             Edição Diversão: an active magic shield saves her instead (once). */
+          if (levelStarCollected()) doWin();
+          else if (shield) shieldSave("portal");
+          else startDeath("portal");
+        }
+        function doWin() {
+          state.won = true;
+          completed[state.levelIndex] = true;
+          sfx.win();
+          var g = goalTileOf(state.level);
+          var c = project(lastPos[g]);
+          spawnParticles(c.x, c.y - cam.u * 0.4, ["#ffcf4d", "#ff8a5c", "#7fd4ff", "#b5f0c8", "#fff6da"], 70, 2.1);
+          spawnParticles(c.x, c.y - cam.u * 0.2, ["#8fe6f7", "#ffe9a8", "#ffffff"], 30, 1.4);
+          var idx = state.levelIndex, lvl = state.level;
+          /* Edição Diversão: victory bonuses — beating the clock and collecting
+             every Light Orb of the level pay extra points. */
+          var timeBonus = Math.round(Math.max(0, timeLeft) / 100) * 5;
+          var allOrbs = levelOrbGot() >= levelOrbTotal() && levelOrbTotal() > 0;
+          var orbBonus = allOrbs ? 200 : 0;
+          var winPts = 200 + timeBonus + orbBonus;
+          score += winPts;
+          spawnFloat("+" + winPts + " vitória!", lastPos[g], null, "#b57f16", true);
+          $("winStars").innerHTML = lvl.tiles.map(function (t, i) {
+            return t.star ? '<span class="' + (state.stars.has(i) ? "star-on" : "") + '">★</span>' : "";
+          }).join("");
+          var last = idx === LEVELS.length - 1;
+          $("winTitle").textContent = last ? "Você completou o Vale das Ilusões!" : (allOrbs && timeLeft >= 5000 ? "Vitória PERFEITA!" : "Nível completo!");
+          var spare = Math.max(0, timeLeft / 1000).toFixed(1).replace(".", ",");
+          $("winText").textContent = (last
+            ? "A Princesa Lume pegou a estrela e atravessou o último portal. Parabéns, explorador das ilusões!"
+            : "A Princesa Lume pegou a estrela e atravessou o portal brilhante!")
+            + " Você venceu o relógio com " + spare + "s de sobra!";
+          $("winOrbs").textContent = "Orbes de Luz desta fase: " + levelOrbGot() + " de " + levelOrbTotal() + (allOrbs ? " — todos! Bônus de tesouro: +200 pontos." : ".") + " No vale inteiro: " + totalOrbs() + " de " + totalOrbTiles() + " orbes.";
+          $("winScore").textContent = "Você ganhou " + winPts + " pontos nesta fase (vitória 200 + tempo " + timeBonus + (orbBonus ? " + tesouro " + orbBonus : "") + "). Total da aventura: " + score + " pontos!";
+          $("nextBtn").style.display = last ? "none" : "";
+          updateHUD();
+          winTimer = setTimeout(function () { $("winOverlay").hidden = false; }, 700);
+        }
+        function startDeath(kind) {
+          anim.death = { kind: kind, elapsed: 0 };
+          sfx.die();
+          if (kind === "dragon") sfx.roar();
+          var c = project(lastPos[state.player]);
+          if (kind === "lava") {
+            spawnParticles(c.x, c.y - cam.u * 0.1, ["#ffb03d", "#ff7a1f", "#ffd23d"], 18, 1.25);
+            setTip("A Princesa Lume pisou na <strong>lava</strong>! Ela perdeu uma vida...");
+          } else if (kind === "portal") {
+            sfx.portal();
+            spawnParticles(c.x, c.y - cam.u * 0.4, ["#ffe9a8", "#ff8a5c", "#e2483d"], 20, 1.3);
+            setTip("A Princesa Lume chegou ao <strong>portal final sem a estrela</strong>! O portal se fechou e ela perdeu uma vida...");
+          } else {
+            spawnParticles(c.x - cam.u * 0.3, c.y - cam.u * 0.45, ["#ff9a3d", "#ffd23d", "#ff5f2e"], 18, 1.25);
+            setTip("O <strong>dragão</strong> pegou a Princesa Lume! Ela perdeu uma vida...");
+          }
+        }
+        function showGameOver(reason) {
+          $("gameOverText").textContent = reason === "eruption"
+            ? "O vulcão explodiu e as 3 vidas da Princesa Lume acabaram no nível " + (state.levelIndex + 1) + " — " + state.level.name + ". Agora a aventura recomeça tudo de novo, desde a primeira fase. Seja mais rápido — você consegue!"
+            : reason === "portal"
+              ? "A Princesa Lume chegou ao portal final sem a estrela da fase — e as 3 vidas acabaram no nível " + (state.levelIndex + 1) + " — " + state.level.name + ". Agora a aventura recomeça tudo de novo, desde a primeira fase. Lembre: pegue a estrela antes de entrar no portal!"
+              : "As 3 vidas da Princesa Lume acabaram no nível " + (state.levelIndex + 1) + " — " + state.level.name + ". Agora a aventura recomeça tudo de novo, desde a primeira fase. Você consegue!";
+          $("gameOverOverlay").hidden = false;
+        }
+        function anyOverlayOpen() {
+          return !$("introOverlay").hidden || !$("levelsOverlay").hidden || !$("winOverlay").hidden || !$("gameOverOverlay").hidden;
+        }
+        function updateTimerHUD() {
+          var tenths = Math.max(0, Math.ceil(timeLeft / 100));
+          if (tenths === lastTimerShown) return;
+          lastTimerShown = tenths;
+          $("timerText").textContent = (tenths / 10).toFixed(1).replace(".", ",") + "s";
+          $("timerFill").style.width = (clamp(timeLeft / TIME_LIMIT, 0, 1) * 100) + "%";
+          $("lvlTimer").classList.toggle("low", timeLeft <= 3000 && timeLeft > 0);
+        }
+        /* v5.0: the 10-second clock ran out — the volcano erupts in EVERY level,
+           with an explosion sound and lava flying to all sides. When the eruption
+           settles, it costs the same price as lava or the dragon: one life. */
+        function startEruption() {
+          timeLeft = 0;
+          lastTimerShown = -1;
+          updateTimerHUD();
+          anim.walk = null; anim.rot = null;
+          anim.eruption = { elapsed: 0 };
+          sfx.explosion();
+          var g = volcanoGeom();
+          for (var i = 0; i < 30; i++) spawnLavaBlob(g.cx, g.topY, true);
+          spawnParticles(g.cx, g.topY, ["#ffb03d", "#ff7a1f", "#ffd23d", "#ff5f2e"], 26, 2.2);
+          setTip("O tempo acabou — o <strong>vulcão entrou em erupção</strong>!", true);
+        }
+        function finishEruption() {
+          anim.eruption = null;
+          lavaBlobs.length = 0;
+          lives--;
+          if (lives > 0) {
+            var idx = state.levelIndex;
+            loadLevel(idx);
+            setTip("A <strong>erupção do vulcão</strong> custou uma vida à Princesa Lume! Restam <strong>" + lives + (lives === 1 ? " vida" : " vidas") + "</strong> — corra, antes que o tempo acabe de novo!");
+          } else {
+            updateHUD();
+            showGameOver("eruption");
+          }
+        }
+        function startRotate(r) {
+          if (anim.walk || anim.rot || anim.death || state.won) return;
+          anim.rot = { rotor: r, from: state.angles[r], to: state.angles[r] + 1, e: 0, elapsed: 0 };
+          state.moves++;
+          sfx.rotate();
+          // Edição Diversão: a puff of golden dust bursts from the crank
+          var cp = project(lastPos[state.level.rotors[r].crank]);
+          if (cp) spawnParticles(cp.x, cp.y - cam.u * 0.1, ["#f2b33d", "#ffe1a1", "#fff6da"], 10, 0.9);
+        }
+        function handleTap(i) {
+          var level = state.level;
+          var tt = level.tiles[i].t;
+          if (tt === "lava" || tt === "dragon") {
+            // v3.0: hazards are deadly — she walks onto the tile and loses a life.
+            var hpath = findPathToHazard(level, state.angles, state.player, i);
+            if (hpath && hpath.length > 1) {
+              anim.walk = { path: hpath, seg: 0, t: 0 };
+              state.moves++;
+              sfx.tap();
+            } else {
+              deniedUntil = performance.now() + 380;
+              sfx.denied();
+              setTip(tt === "lava"
+                ? "Cuidado! Se a Princesa Lume pisar na <strong>lava</strong>, ela perde uma vida!"
+                : "Cuidado! Se a Princesa Lume encostar no <strong>dragão</strong>, ela perde uma vida!");
+            }
+            return;
+          }
+          for (var r = 0; r < level.rotors.length; r++) {
+            if (level.rotors[r].crank === i) { startRotate(r); return; }
+          }
+          if (i === state.player) return;
+          var path = findPath(level, state.angles, state.player, i);
+          if (path && path.length > 1) {
+            anim.walk = { path: path, seg: 0, t: 0 };
+            state.moves++;
+            sfx.tap();
+          } else {
+            deniedUntil = performance.now() + 380;
+            sfx.denied();
+          }
+        }
+        function hitTest(x, y) {
+          var best = -1, bestKey = -Infinity;
+          for (var i = 0; i < tilePolys.length; i++) {
+            var p = tilePolys[i];
+            if (!p) continue;
+            if (pointInPoly(x, y, p.top) || pointInPoly(x, y, p.left) || pointInPoly(x, y, p.right)) {
+              var key = lastPos[i].x + lastPos[i].y + lastPos[i].z * 0.7;
+              if (key > bestKey) { bestKey = key; best = i; }
+            }
+          }
+          return best;
+        }
+        canvas.addEventListener("pointerdown", function (ev) {
+          ev.preventDefault();
+          if (!state || state.won || anim.walk || anim.rot || anim.death || anim.eruption) return;
+          ensureAudio();
+          var rect = canvas.getBoundingClientRect();
+          var hit = hitTest(ev.clientX - rect.left, ev.clientY - rect.top);
+          if (hit >= 0) handleTap(hit);
+        });
+
+        /* ================= update loop ================= */
+        var lastTs = 0;
+        function update(dt) {
+          stepLavaBlobs(dt);
+          // v5.0: while the volcano erupts, everything else freezes and lava keeps flying
+          if (anim.eruption) {
+            anim.eruption.elapsed += dt;
+            var vg = volcanoGeom();
+            var rate = anim.eruption.elapsed < 1500 ? 3 : 1;
+            for (var bi = 0; bi < rate; bi++) {
+              if (lavaBlobs.length < 240) spawnLavaBlob(vg.cx, vg.topY, false);
+            }
+            if (Math.random() < 0.55) spawnParticles(vg.cx, vg.topY, ["#ffb03d", "#ff7a1f", "#ffd23d"], 2, 1.6);
+            if (anim.eruption.elapsed >= 2500) finishEruption();
+            return;
+          }
+          if (anim.death) {
+            anim.death.elapsed += dt;
+            if (anim.death.elapsed >= 950) {
+              var dkind = anim.death.kind;
+              anim.death = null;
+              lives--;
+              if (lives > 0) {
+                var idx = state.levelIndex;
+                loadLevel(idx);
+                if (dkind === "portal") {
+                  setTip("Sem a <strong>estrela</strong>, o portal final não abre! A Princesa Lume voltou ao início do nível. Restam <strong>" + lives + (lives === 1 ? " vida" : " vidas") + "</strong> — pegue a estrela primeiro!");
+                } else {
+                  setTip("A Princesa Lume voltou ao início do nível. Restam <strong>" + lives + (lives === 1 ? " vida" : " vidas") + "</strong> — cuidado!");
+                }
+              } else {
+                updateHUD();
+                showGameOver(dkind === "portal" ? "portal" : undefined);
+              }
+            }
+            return;
+          }
+          // v4.0: the 10-second countdown runs while playing; it pauses under any overlay
+          if (state && !state.won && !anyOverlayOpen()) {
+            timeLeft -= dt;
+            if (timeLeft <= 3100) {
+              var wholeSec = Math.ceil(timeLeft / 1000);
+              if (wholeSec !== lastTickSec) {
+                lastTickSec = wholeSec;
+                if (wholeSec >= 1 && wholeSec <= 3) sfx.tick();
+              }
+            }
+            if (timeLeft <= 0) { startEruption(); return; }
+            updateTimerHUD();
+          }
+          if (anim.walk) {
+            var w = anim.walk;
+            w.t += dt / 185;
+            // Edição Diversão: the princess leaves a trail of sparkles as she walks
+            trailAcc += dt;
+            if (trailAcc > 55) {
+              trailAcc = 0;
+              var tp = project(playerLogical(lastPos));
+              spawnParticles(tp.x + (Math.random() - 0.5) * cam.u * 0.3, tp.y + cam.u * 0.12, ["#ffe9a8", "#8fe6f7", "#fff6da"], 1, 0.4);
+            }
+            if (w.t >= 1) {
+              w.seg++;
+              state.player = w.path[w.seg];
+              sfx.step();
+              collectStar(state.player);
+              var landedT = state.level.tiles[state.player].t;
+              if (landedT === "lava" || landedT === "dragon") {
+                anim.walk = null;
+                if (shield) shieldSave(landedT); else startDeath(landedT);
+              }
+              else if (w.seg >= w.path.length - 1) { anim.walk = null; afterAction(); }
+              else { collectCollectibles(state.player); w.t = 0; }
+            }
+          }
+          if (anim.rot) {
+            var r = anim.rot;
+            r.elapsed += dt;
+            r.e = ease(clamp(r.elapsed / 470, 0, 1));
+            if (r.elapsed >= 470) {
+              state.angles[r.rotor] = r.to % 4;
+              anim.rot = null;
+              afterAction();
+            }
+          }
+        }
+        function frame(ts) {
+          requestAnimationFrame(frame);
+          var dt = Math.min(50, ts - (lastTs || ts));
+          lastTs = ts;
+          update(dt);
+          // v5.0: the whole screen shakes while the volcano erupts
+          var shX = 0, shY = 0;
+          if (anim.eruption) {
+            var inten = 2.5 + Math.max(0, 1 - anim.eruption.elapsed / 2500) * 8.5;
+            shX = (Math.random() - 0.5) * 2 * inten;
+            shY = (Math.random() - 0.5) * 2 * inten;
+          }
+          ctx.save();
+          ctx.translate(shX, shY);
+          render(ts);
+          drawParticles(dt);
+          drawLavaBlobs();
+          ctx.restore();
+        }
+
+        /* ================= HUD & overlays ================= */
+        function setTip(html, sticky) {
+          $("tipBar").innerHTML = html;
+          var token = ++tipToken;
+          if (!sticky) {
+            setTimeout(function () {
+              if (token === tipToken && state) $("tipBar").innerHTML = state.level.tip + (levelStarCollected() ? "" : STAR_REMINDER);
+            }, 4200);
+          }
+        }
+        function updateHUD() {
+          if (!state) return;
+          $("lvlKicker").textContent = "Nível " + (state.levelIndex + 1) + " de " + LEVELS.length;
+          $("lvlName").textContent = state.level.name;
+          var cur = state.level.tiles.some(function (t, i) { return t.star && state.stars.has(i); });
+          $("lvlStars").innerHTML = '<span class="' + (cur ? "star-on" : "") + '">★</span> ' + (cur ? "Estrela desta fase pega!" : "Falta a estrela desta fase!") + " · " + totalStars() + " de " + totalStarTiles() + " no vale";
+          var hearts = "";
+          for (var h = 0; h < 3; h++) {
+            hearts += '<svg class="' + (h < lives ? "" : "off") + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+          }
+          $("lvlLives").innerHTML = hearts + '<span class="lives-label">' + lives + (lives === 1 ? " vida" : " vidas") + "</span>";
+          $("scoreVal").textContent = "★ " + score + " pontos" + (combo >= 2 ? " · combo x" + comboMult().toFixed(1).replace(".", ",") : "");
+          $("orbsVal").textContent = "● " + levelOrbGot() + "/" + levelOrbTotal() + " orbes" + (orbDouble ? " (dobro!)" : "");
+          $("shieldBadge").classList.toggle("on", shield);
+        }
+        function buildLevelList() {
+          var list = $("levelList");
+          list.innerHTML = "";
+          LEVELS.forEach(function (lvl, idx) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "level-item" + (completed[idx] ? " done" : "");
+            var starIdx = lvl.tiles.findIndex(function (t) { return t.star; });
+            var hasStar = starIdx >= 0 && starBank[idx] && starBank[idx][starIdx];
+            var orbGot = 0;
+            if (orbBank[idx]) for (var ot in orbBank[idx]) orbGot++;
+            btn.innerHTML =
+              '<span class="num">' + (idx + 1) + '</span>' +
+              '<span class="meta"><b></b><small>' + (completed[idx] ? "Completo" : "Toque para jogar") + " · ● " + orbGot + "/" + LEVEL_EXTRAS[idx].orbs.length + " orbes</small></span>" +
+              '<span class="st"><span class="' + (hasStar ? "star-on" : "") + '">★</span></span>';
+            btn.querySelector("b").textContent = lvl.name;
+            btn.addEventListener("click", function () {
+              sfx.tap();
+              lives = 3; // choosing a level starts a fresh attempt with all 3 lives
+              $("levelsOverlay").hidden = true;
+              $("winOverlay").hidden = true;
+              loadLevel(idx);
+            });
+            list.appendChild(btn);
+          });
+        }
+        $("hintBtn").addEventListener("click", function () {
+          if (!state || anim.walk || anim.rot || anim.death || anim.eruption || state.won) return;
+          ensureAudio();
+          var plan = solveLevel(state.level, state.player, state.angles, levelStarCollected());
+          var now = performance.now();
+          if (!plan || plan.length === 0) { setTip("Você já está na porta!"); return; }
+          var first = plan[0];
+          if (first.type === "rotate") {
+            hintCrank = first.rotor; hintTiles = []; hintUntil = now + 2800;
+            setTip("A dica é: toque na <strong>manivela dourada brilhante</strong> para girar.");
+            sfx.tap();
+          } else {
+            var target = first.to;
+            for (var k = 1; k < plan.length && plan[k].type === "move"; k++) target = plan[k].to;
+            var path = findPath(state.level, state.angles, state.player, target);
+            hintTiles = path || [target]; hintCrank = -1; hintUntil = now + 2800;
+            setTip("A dica é: toque no <strong>bloco brilhante</strong> para andar até lá.");
+            sfx.tap();
+          }
+        });
+        $("resetBtn").addEventListener("click", function () {
+          if (!state) return;
+          ensureAudio(); sfx.tap();
+          loadLevel(state.levelIndex);
+        });
+        $("levelsBtn").addEventListener("click", function () {
+          ensureAudio(); sfx.tap();
+          buildLevelList();
+          $("levelsOverlay").hidden = false;
+        });
+        $("levelsCloseBtn").addEventListener("click", function () { $("levelsOverlay").hidden = true; });
+        $("soundBtn").addEventListener("click", function () {
+          muted = !muted;
+          $("soundOnIcon").style.display = muted ? "none" : "";
+          $("soundOffIcon").style.display = muted ? "" : "none";
+          if (!muted) { ensureAudio(); sfx.tap(); }
+        });
+        $("rotateBtn").addEventListener("click", function () {
+          if (!state || state.won || anim.walk || anim.rot || anim.death || anim.eruption) return;
+          ensureAudio();
+          var level = state.level;
+          if (!level.rotors.length) return;
+          var pos = displayPositions();
+          var pp = pos[state.player];
+          var best = 0, bestD = Infinity;
+          level.rotors.forEach(function (r, ri) {
+            var cp = pos[r.crank];
+            var d = Math.abs(cp.x - pp.x) + Math.abs(cp.y - pp.y) + Math.abs(cp.z - pp.z);
+            if (d < bestD) { bestD = d; best = ri; }
+          });
+          startRotate(best);
+        });
+        $("startBtn").addEventListener("click", function () {
+          ensureAudio(); sfx.tap();
+          $("introOverlay").hidden = true;
+        });
+        $("nextBtn").addEventListener("click", function () {
+          sfx.tap();
+          loadLevel(Math.min(LEVELS.length - 1, state.levelIndex + 1));
+        });
+        $("replayBtn").addEventListener("click", function () {
+          sfx.tap();
+          loadLevel(state.levelIndex);
+        });
+        $("winLevelsBtn").addEventListener("click", function () {
+          sfx.tap();
+          $("winOverlay").hidden = true;
+          buildLevelList();
+          $("levelsOverlay").hidden = false;
+        });
+        $("retryBtn").addEventListener("click", function () {
+          sfx.tap();
+          lives = 3;
+          completed = {};
+          starBank = {};
+          score = 0;
+          orbBank = {};
+          giftBank = {};
+          shield = false;
+          combo = 0;
+          loadLevel(0);
+        });
+        $("gameOverLevelsBtn").addEventListener("click", function () {
+          sfx.tap();
+          $("gameOverOverlay").hidden = true;
+          buildLevelList();
+          $("levelsOverlay").hidden = false;
+        });
+
+        /* ================= init ================= */
+        resize();
+        loadLevel(0);
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>
