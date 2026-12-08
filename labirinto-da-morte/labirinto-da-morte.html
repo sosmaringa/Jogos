@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Labirinto da Morte</title>
+    <style>
+      :root {
+        --bg: #bfe7f7;
+        --bg2: #8fd3f4;
+        --card: #ffffff;
+        --ink: #12314e;
+        --ink-soft: #3d6076;
+        --navy: #14406e;
+        --accent: #ffb703;
+        --accent-ink: #5b3b00;
+        --danger: #e63946;
+        --ok: #2a9d5c;
+        --shadow: 0 6px 24px rgba(18, 49, 78, .18);
+        --radius: 18px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d2438;
+          --bg2: #12314e;
+          --card: #17334d;
+          --ink: #eaf6ff;
+          --ink-soft: #a9c8dc;
+          --navy: #7fb8e8;
+          --shadow: 0 6px 24px rgba(0, 0, 0, .45);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Trebuchet MS", "Segoe UI", Verdana, system-ui, sans-serif;
+        background: linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+        color: var(--ink);
+        min-height: 100vh;
+        padding: 14px 12px max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .wrap { max-width: 640px; margin: 0 auto; }
+      h1 {
+        font-size: clamp(1.7rem, 6vw, 2.4rem);
+        margin: 4px 0 2px;
+        text-align: center;
+        letter-spacing: .5px;
+      }
+      .sub {
+        text-align: center;
+        color: var(--ink-soft);
+        margin: 0 0 14px;
+        font-size: 1rem;
+      }
+      .card {
+        background: var(--card);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 16px;
+        margin-bottom: 14px;
+      }
+      .card h2 { margin: 0 0 6px; font-size: 1.15rem; text-align: center; }
+      .card p.hint { margin: 0 0 12px; text-align: center; color: var(--ink-soft); font-size: .95rem; }
+
+      /* ---------- Escolha do animal ---------- */
+      .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+      @media (max-width: 430px) { .choices { grid-template-columns: 1fr; } }
+      .choice {
+        appearance: none;
+        border: 3px solid transparent;
+        background: var(--card);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 14px 8px 12px;
+        cursor: pointer;
+        font: inherit;
+        color: var(--ink);
+        display: flex; flex-direction: column; align-items: center; gap: 6px;
+        min-height: 44px;
+      }
+      .choice:active { transform: scale(.97); }
+      .choice .nome { font-weight: 800; font-size: 1.15rem; }
+      .choice .poder { font-size: .82rem; color: var(--ink-soft); text-align: center; line-height: 1.3; }
+      .choice.cat { border-color: #f59e0b; }
+      .choice.mouse { border-color: #94a3b8; }
+      .choice.dog { border-color: #b07d4f; }
+      .choice svg { width: 76px; height: 76px; }
+
+      .regras { font-size: .95rem; line-height: 1.55; }
+      .regras ul { margin: 6px 0 0; padding-left: 20px; }
+      .ciclo {
+        display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px;
+      }
+      .ciclo span {
+        background: var(--accent); color: var(--accent-ink);
+        font-weight: 700; font-size: .85rem;
+        padding: 7px 12px; border-radius: 999px;
+      }
+
+      /* ---------- Jogo ---------- */
+      #tela-jogo { display: none; }
+      .hud {
+        display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 10px;
+      }
+      .chip {
+        background: var(--card); border-radius: 999px; box-shadow: var(--shadow);
+        padding: 7px 14px; font-weight: 700; font-size: .92rem;
+        display: inline-flex; align-items: center; gap: 6px;
+      }
+      .chip .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+      #mensagem {
+        min-height: 26px; text-align: center; font-weight: 800; font-size: 1.02rem;
+        margin: 2px 0 10px; color: var(--ink);
+      }
+      #mensagem.alerta { color: var(--danger); }
+      #mensagem.festa { color: var(--ok); }
+      .maze-box {
+        background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+        padding: 10px; position: relative;
+      }
+      canvas#cv { display: block; width: 100%; height: auto; border-radius: 10px; touch-action: none; }
+
+      /* ---------- Controles de toque ---------- */
+      .controles {
+        margin-top: 12px;
+        display: grid;
+        grid-template-columns: 64px 64px 64px;
+        grid-template-rows: 64px 64px;
+        justify-content: center;
+        gap: 8px;
+      }
+      .controles button {
+        appearance: none; border: none; cursor: pointer;
+        background: var(--navy); color: #fff;
+        font-size: 1.6rem; border-radius: 16px;
+        box-shadow: var(--shadow);
+        display: flex; align-items: center; justify-content: center;
+        user-select: none; -webkit-user-select: none; touch-action: none;
+        min-height: 44px;
+      }
+      .controles button:active { filter: brightness(1.35); }
+      #btn-cima { grid-column: 2; grid-row: 1; }
+      #btn-esq { grid-column: 1; grid-row: 2; }
+      #btn-baixo { grid-column: 2; grid-row: 2; }
+      #btn-dir { grid-column: 3; grid-row: 2; }
+
+      .acoes { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+      .acoes.acoes-topo { margin-top: 0; margin-bottom: 12px; }
+      .btn {
+        appearance: none; border: none; cursor: pointer; font: inherit;
+        font-weight: 800; font-size: 1rem;
+        padding: 12px 22px; border-radius: 999px;
+        background: var(--accent); color: var(--accent-ink);
+        box-shadow: var(--shadow); min-height: 48px;
+      }
+      .btn.sec { background: var(--card); color: var(--ink); }
+      .btn:active { transform: scale(.97); }
+      .teclas { text-align: center; color: var(--ink-soft); font-size: .88rem; margin-top: 10px; }
+
+      /* ---------- Tela final ---------- */
+      #tela-final { display: none; text-align: center; }
+      #tela-final .grande { font-size: 3rem; margin: 4px 0; }
+      #tela-final h2 { font-size: 1.6rem; margin: 4px 0 8px; }
+      #tela-final p { color: var(--ink-soft); line-height: 1.5; margin: 0 0 6px; }
+      #final-stats { font-weight: 700; color: var(--ink); margin-bottom: 8px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Labirinto da Morte</h1>
+      <p class="sub">Fase 1 — Três animais entram. Só um chega ao queijo. 🧀</p>
+
+      <!-- ============ ESCOLHA DO ANIMAL ============ -->
+      <section id="tela-escolha">
+        <div class="card">
+          <h2>Com quem você vai jogar?</h2>
+          <p class="hint">Os outros dois animais vão andar sozinhos pelo labirinto. Cuidado com os encontros!</p>
+          <div class="choices">
+            <button class="choice cat" id="escolha-gato" type="button" aria-label="Jogar com o gato">
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <polygon points="22,38 30,10 48,26" fill="#f59e0b" stroke="#b45309" stroke-width="3" stroke-linejoin="round"/>
+                <polygon points="78,38 70,10 52,26" fill="#f59e0b" stroke="#b45309" stroke-width="3" stroke-linejoin="round"/>
+                <circle cx="50" cy="56" r="32" fill="#fbbf24" stroke="#b45309" stroke-width="3"/>
+                <circle cx="38" cy="52" r="4.5" fill="#12314e"/>
+                <circle cx="62" cy="52" r="4.5" fill="#12314e"/>
+                <ellipse cx="50" cy="64" rx="5" ry="3.6" fill="#e0658a"/>
+                <path d="M50 68 q-4 5 -9 3 M50 68 q4 5 9 3" stroke="#92400e" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                <path d="M8 58 H30 M12 70 L31 66 M92 58 H70 M88 70 L69 66" stroke="#92400e" stroke-width="2.4" stroke-linecap="round"/>
+              </svg>
+              <span class="nome">Gato</span>
+              <span class="poder">Come o rato.<br>Mas foge do cachorro!</span>
+            </button>
+            <button class="choice mouse" id="escolha-rato" type="button" aria-label="Jogar com o rato">
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <path d="M14 84 Q2 70 12 58 Q20 48 30 54" fill="none" stroke="#e0658a" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="30" cy="30" r="14" fill="#94a3b8" stroke="#64748b" stroke-width="3"/>
+                <circle cx="30" cy="30" r="7" fill="#f9a8c9"/>
+                <circle cx="70" cy="30" r="14" fill="#94a3b8" stroke="#64748b" stroke-width="3"/>
+                <circle cx="70" cy="30" r="7" fill="#f9a8c9"/>
+                <circle cx="50" cy="58" r="30" fill="#cbd5e1" stroke="#64748b" stroke-width="3"/>
+                <circle cx="39" cy="54" r="4.5" fill="#12314e"/>
+                <circle cx="61" cy="54" r="4.5" fill="#12314e"/>
+                <ellipse cx="50" cy="68" rx="5.5" ry="4" fill="#e0658a"/>
+                <path d="M14 62 H32 M18 72 L33 68 M86 62 H68 M82 72 L67 68" stroke="#64748b" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+              <span class="nome">Rato</span>
+              <span class="poder">Assusta o cachorro.<br>Mas o gato o caça!</span>
+            </button>
+            <button class="choice dog" id="escolha-cachorro" type="button" aria-label="Jogar com o cachorro">
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <ellipse cx="18" cy="52" rx="10" ry="24" fill="#8a5a2b" stroke="#6b4420" stroke-width="3"/>
+                <ellipse cx="82" cy="52" rx="10" ry="24" fill="#8a5a2b" stroke="#6b4420" stroke-width="3"/>
+                <circle cx="50" cy="54" r="32" fill="#c98d4e" stroke="#6b4420" stroke-width="3"/>
+                <ellipse cx="50" cy="68" rx="14" ry="10" fill="#f3ddba"/>
+                <circle cx="38" cy="48" r="4.5" fill="#12314e"/>
+                <circle cx="62" cy="48" r="4.5" fill="#12314e"/>
+                <ellipse cx="50" cy="63" rx="6" ry="4.4" fill="#12314e"/>
+                <path d="M50 67 v5 M50 72 q-5 5 -10 2 M50 72 q5 5 10 2" stroke="#6b4420" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                <path d="M44 80 q6 5 12 0" stroke="#e0658a" stroke-width="5" fill="none" stroke-linecap="round"/>
+              </svg>
+              <span class="nome">Cachorro</span>
+              <span class="poder">Come o gato.<br>Mas morre de medo do rato!</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card regras">
+          <h2>Como funciona</h2>
+          <ul>
+            <li>Atravesse o labirinto e seja o <strong>primeiro a chegar ao queijo</strong>, que aparece em um lugar sorteado do labirinto a cada partida.</li>
+            <li>Se dois animais se cruzarem no caminho, vale a lei da selva: quem come (ou assusta) vence, e o perdedor <strong>volta para o começo</strong>.</li>
+            <li>No celular, use os botões de seta na tela. No computador, use as <strong>setas do teclado</strong> ou <strong>WASD</strong>.</li>
+          </ul>
+          <div class="ciclo">
+            <span>Gato come o Rato</span>
+            <span>Cachorro come o Gato</span>
+            <span>Rato assusta o Cachorro</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ JOGO ============ -->
+      <section id="tela-jogo">
+        <div class="hud">
+          <span class="chip"><span class="dot" id="hud-dot"></span><span id="hud-animal">Você: —</span></span>
+          <span class="chip">⏱ <span id="hud-tempo">0:00</span></span>
+          <span class="chip">⚔ <span id="hud-duelos">Duelos vencidos: 0</span></span>
+        </div>
+        <div class="acoes acoes-topo">
+          <button class="btn" id="btn-reiniciar" type="button">↻ Reiniciar a fase</button>
+          <button class="btn sec" id="btn-trocar" type="button">Trocar de animal</button>
+        </div>
+        <div id="mensagem" role="status">Encontre o queijo antes dos outros!</div>
+        <div class="maze-box">
+          <canvas id="cv" width="630" height="450"></canvas>
+        </div>
+        <div class="controles" aria-label="Botões de direção">
+          <button id="btn-cima" type="button" aria-label="Para cima">▲</button>
+          <button id="btn-esq" type="button" aria-label="Para a esquerda">◀</button>
+          <button id="btn-baixo" type="button" aria-label="Para baixo">▼</button>
+          <button id="btn-dir" type="button" aria-label="Para a direita">▶</button>
+        </div>
+        <p class="teclas">Teclado: setas ou WASD para andar · O anel dourado marca o seu animal.</p>
+      </section>
+
+      <!-- ============ FIM DE JOGO ============ -->
+      <section id="tela-final">
+        <div class="card">
+          <div class="grande" id="final-icone">🏆</div>
+          <h2 id="final-titulo">Você venceu!</h2>
+          <p id="final-texto"></p>
+          <p id="final-stats"></p>
+          <div class="acoes">
+            <button class="btn" id="btn-de-novo" type="button">Jogar de novo</button>
+            <button class="btn sec" id="btn-outro" type="button">Escolher outro animal</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      "use strict";
+      // ================= Labirinto =================
+      var COLS = 21, ROWS = 15;
+      // Entradas do lado esquerdo (uma para cada animal)
+      var ENTRADAS = { gato: 2, rato: 7, cachorro: 12 };
+      var QUEIJO = { x: COLS - 1, y: ROWS - 1 };
+      function sortearQueijo() {
+        // Sorteia a posição do queijo a cada partida: uma célula válida do
+        // labirinto, longe das três entradas dos animais (lado esquerdo).
+        var candidatos = [];
+        for (var y = 0; y < ROWS; y++) {
+          for (var x = 0; x < COLS; x++) {
+            var minDist = Infinity;
+            for (var tipo in ENTRADAS) {
+              var d = Math.abs(x - 0) + Math.abs(y - ENTRADAS[tipo]);
+              if (d < minDist) minDist = d;
+            }
+            if (minDist >= 12) candidatos.push({ x: x, y: y });
+          }
+        }
+        if (!candidatos.length) candidatos.push({ x: COLS - 1, y: ROWS - 1 });
+        QUEIJO = candidatos[Math.floor(Math.random() * candidatos.length)];
+      }
+
+      var walls = []; // walls[y][x] = {n,e,s,w} true = parede
+      function gerarLabirinto() {
+        walls = [];
+        var visitado = [];
+        for (var y = 0; y < ROWS; y++) {
+          walls.push([]); visitado.push([]);
+          for (var x = 0; x < COLS; x++) {
+            walls[y].push({ n: true, e: true, s: true, w: true });
+            visitado[y].push(false);
+          }
+        }
+        // Recursive backtracker (pilha)
+        var pilha = [{ x: 0, y: 0 }];
+        visitado[0][0] = true;
+        var DIRS = [
+          { dx: 0, dy: -1, w: "n", o: "s" },
+          { dx: 1, dy: 0, w: "e", o: "w" },
+          { dx: 0, dy: 1, w: "s", o: "n" },
+          { dx: -1, dy: 0, w: "w", o: "e" }
+        ];
+        while (pilha.length) {
+          var atual = pilha[pilha.length - 1];
+          var viz = [];
+          for (var i = 0; i < 4; i++) {
+            var nx = atual.x + DIRS[i].dx, ny = atual.y + DIRS[i].dy;
+            if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && !visitado[ny][nx]) {
+              viz.push({ d: DIRS[i], nx: nx, ny: ny });
+            }
+          }
+          if (!viz.length) { pilha.pop(); continue; }
+          var esc = viz[Math.floor(Math.random() * viz.length)];
+          walls[atual.y][atual.x][esc.d.w] = false;
+          walls[esc.ny][esc.nx][esc.d.o] = false;
+          visitado[esc.ny][esc.nx] = true;
+          pilha.push({ x: esc.nx, y: esc.ny });
+        }
+        // Abrir algumas paredes extras: cria atalhos e encontros (loops)
+        var extras = Math.floor(COLS * ROWS * 0.10);
+        for (var k = 0; k < extras; k++) {
+          var rx = Math.floor(Math.random() * COLS), ry = Math.floor(Math.random() * ROWS);
+          var d = DIRS[Math.floor(Math.random() * 4)];
+          var tx = rx + d.dx, ty = ry + d.dy;
+          if (tx >= 0 && tx < COLS && ty >= 0 && ty < ROWS) {
+            walls[ry][rx][d.w] = false;
+            walls[ty][tx][d.o] = false;
+          }
+        }
+        // Abrir as três entradas do lado esquerdo
+        for (var tipo in ENTRADAS) walls[ENTRADAS[tipo]][0].w = false;
+      }
+
+      function vizinhos(x, y) {
+        var w = walls[y][x], out = [];
+        // Nunca sair do tabuleiro: as entradas abertas na borda esquerda
+        // são só a porta de entrada — fora da grade não existe célula.
+        if (!w.n && y > 0) out.push({ x: x, y: y - 1, dir: "n" });
+        if (!w.e && x < COLS - 1) out.push({ x: x + 1, y: y, dir: "e" });
+        if (!w.s && y < ROWS - 1) out.push({ x: x, y: y + 1, dir: "s" });
+        if (!w.w && x > 0) out.push({ x: x - 1, y: y, dir: "w" });
+        return out;
+      }
+      function bfsProximo(sx, sy, tx, ty) {
+        // devolve a próxima célula no caminho mais curto de (sx,sy) até (tx,ty)
+        if (sx === tx && sy === ty) return null;
+        var chave = function (x, y) { return y * COLS + x; };
+        var pai = {}, visto = {};
+        var fila = [{ x: sx, y: sy }];
+        visto[chave(sx, sy)] = true;
+        while (fila.length) {
+          var c = fila.shift();
+          if (c.x === tx && c.y === ty) break;
+          var vs = vizinhos(c.x, c.y);
+          for (var i = 0; i < vs.length; i++) {
+            var k2 = chave(vs[i].x, vs[i].y);
+            if (!visto[k2]) {
+              visto[k2] = true;
+              pai[k2] = c;
+              fila.push({ x: vs[i].x, y: vs[i].y });
+            }
+          }
+        }
+        if (!visto[chave(tx, ty)]) return null;
+        var cur = { x: tx, y: ty };
+        while (pai[chave(cur.x, cur.y)] && !(pai[chave(cur.x, cur.y)].x === sx && pai[chave(cur.x, cur.y)].y === sy)) {
+          cur = pai[chave(cur.x, cur.y)];
+        }
+        return cur;
+      }
+
+      // ================= Animais =================
+      var INFO = {
+        gato:     { nome: "Gato",     cor: "#f5a623", corEsc: "#b45309", vel: 2.55 },
+        rato:     { nome: "Rato",     cor: "#aebdd1", corEsc: "#64748b", vel: 2.85 },
+        cachorro: { nome: "Cachorro", cor: "#c98d4e", corEsc: "#6b4420", vel: 2.35 }
+      };
+      // quem vence quem: VENCE[a] = b  ->  a vence b
+      var VENCE = { gato: "rato", cachorro: "gato", rato: "cachorro" };
+      var FRASE = {
+        "gato>rato": "O gato comeu o rato!",
+        "cachorro>gato": "O cachorro comeu o gato!",
+        "rato>cachorro": "O rato assustou o cachorro, que fugiu para o começo!"
+      };
+
+      var animais = [];
+      var jogadorTipo = null;
+      var rodando = false;
+      var inicioTempo = 0, tempoFinal = 0;
+      var duelosVencidos = 0;
+
+      function criarAnimal(tipo, ehJogador) {
+        var linha = ENTRADAS[tipo];
+        return {
+          tipo: tipo, ehJogador: ehJogador,
+          cx: 0, cy: linha,           // célula atual (centro)
+          fx: 0, fy: linha,           // posição fracionária (em células)
+          dir: null,                  // direção atual de movimento
+          alvo: null,                 // próxima célula
+          congelado: ehJogador ? 0 : 0.6 + Math.random() * 1.1, // IA espera um pouco no início
+          protecao: 0,
+          bob: Math.random() * 6
+        };
+      }
+
+      // ================= Áudio (beeps simples) =================
+      var actx = null;
+      function beep(freq, dur, tipo, vol) {
+        try {
+          if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+          if (actx.state === "suspended") actx.resume();
+          var o = actx.createOscillator(), g = actx.createGain();
+          o.type = tipo || "square"; o.frequency.value = freq;
+          g.gain.value = vol || 0.06;
+          o.connect(g); g.connect(actx.destination);
+          o.start();
+          g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+          o.stop(actx.currentTime + dur);
+        } catch (e) { /* sem áudio, sem problema */ }
+      }
+      function somEncontro(bom) { beep(bom ? 660 : 180, 0.22, "square", 0.07); if (bom) setTimeout(function () { beep(880, 0.25, "square", 0.07); }, 110); }
+      function somVitoria() { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { beep(f, 0.28, "triangle", 0.09); }, i * 140); }); }
+      function somDerrota() { [440, 349, 262].forEach(function (f, i) { setTimeout(function () { beep(f, 0.3, "triangle", 0.09); }, i * 160); }); }
+
+      // ================= Telas =================
+      var el = function (id) { return document.getElementById(id); };
+      var telaEscolha = el("tela-escolha"), telaJogo = el("tela-jogo"), telaFinal = el("tela-final");
+      var msgEl = el("mensagem");
+      function mostrarMensagem(txt, classe) {
+        msgEl.textContent = txt;
+        msgEl.className = classe || "";
+      }
+      function formatarTempo(ms) {
+        var s = Math.floor(ms / 1000);
+        return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+      }
+
+      function iniciar(tipo) {
+        jogadorTipo = tipo;
+        gerarLabirinto();
+        sortearQueijo();
+        animais = ["gato", "rato", "cachorro"].map(function (t) { return criarAnimal(t, t === tipo); });
+        duelosVencidos = 0;
+        el("hud-duelos").textContent = "Duelos vencidos: 0";
+        el("hud-animal").textContent = "Você: " + INFO[tipo].nome;
+        el("hud-dot").style.background = INFO[tipo].cor;
+        el("hud-tempo").textContent = "0:00";
+        telaEscolha.style.display = "none";
+        telaFinal.style.display = "none";
+        telaJogo.style.display = "block";
+        ajustarCanvas();
+        mostrarMensagem("Encontre o queijo antes dos outros!");
+        inicioTempo = performance.now();
+        rodando = true;
+        ultimoFrame = performance.now();
+        requestAnimationFrame(loop);
+        telaJogo.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      function terminar(vencedor) {
+        rodando = false;
+        tempoFinal = performance.now() - inicioTempo;
+        var eu = vencedor.ehJogador;
+        el("final-icone").textContent = eu ? "🏆" : "🧀";
+        el("final-titulo").textContent = eu ? "Você venceu a Fase 1!" : "Fim de jogo!";
+        el("final-texto").textContent = eu
+          ? "O seu " + INFO[vencedor.tipo].nome.toLowerCase() + " encontrou o queijo primeiro e venceu a Fase 1 do Labirinto da Morte!"
+          : "O " + INFO[vencedor.tipo].nome.toLowerCase() + " chegou ao queijo antes de você e venceu a Fase 1. Tente de novo!";
+        el("final-stats").textContent = "Tempo: " + formatarTempo(tempoFinal) + " · Duelos vencidos por você: " + duelosVencidos;
+        telaJogo.style.display = "none";
+        telaFinal.style.display = "block";
+        if (eu) somVitoria(); else somDerrota();
+        telaFinal.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      function voltarEscolha() {
+        rodando = false;
+        telaJogo.style.display = "none";
+        telaFinal.style.display = "none";
+        telaEscolha.style.display = "block";
+      }
+
+      // ================= Movimento =================
+      var DIRV = { n: { x: 0, y: -1 }, s: { x: 0, y: 1 }, e: { x: 1, y: 0 }, w: { x: -1, y: 0 } };
+      var dirDesejada = null; // jogador
+
+      function podeIr(a, dirNome) {
+        var d = DIRV[dirNome];
+        if (!d) return false;
+        var nx = a.cx + d.x, ny = a.cy + d.y;
+        // A porta de entrada (lado esquerdo) não é saída: o animal nunca
+        // pode andar para fora do labirinto.
+        if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) return false;
+        return !walls[a.cy][a.cx][dirNome];
+      }
+
+      function decidirIA(a) {
+        var vs = vizinhos(a.cx, a.cy);
+        if (!vs.length) return null;
+        // Na maioria das vezes segue o caminho mais curto até o queijo;
+        // às vezes se distrai e pega um caminho qualquer (deixa o jogo justo e divertido).
+        var prox = null;
+        if (Math.random() < 0.68) prox = bfsProximo(a.cx, a.cy, QUEIJO.x, QUEIJO.y);
+        if (prox) {
+          for (var i = 0; i < vs.length; i++) if (vs[i].x === prox.x && vs[i].y === prox.y) return vs[i];
+        }
+        // evita voltar de imediato, se houver alternativa
+        var semVolta = vs.filter(function (v) {
+          return !(a.dir && DIRV[a.dir] && v.x === a.cx - DIRV[a.dir].x && v.y === a.cy - DIRV[a.dir].y);
+        });
+        var lista = semVolta.length ? semVolta : vs;
+        return lista[Math.floor(Math.random() * lista.length)];
+      }
+
+      function passoAnimal(a, dt) {
+        if (a.congelado > 0) { a.congelado -= dt; return; }
+        if (a.protecao > 0) a.protecao -= dt;
+        var vel = a.ehJogador ? 4.4 : INFO[a.tipo].vel;
+        var restante = vel * dt;
+        var guard = 0;
+        while (restante > 0 && guard++ < 8) {
+          if (!a.alvo) {
+            // está no centro de uma célula: decide o próximo passo
+            var prox = null;
+            if (a.ehJogador) {
+              if (dirDesejada && podeIr(a, dirDesejada)) prox = { x: a.cx + DIRV[dirDesejada].x, y: a.cy + DIRV[dirDesejada].y, dir: dirDesejada };
+              else if (a.dir && podeIr(a, a.dir)) prox = { x: a.cx + DIRV[a.dir].x, y: a.cy + DIRV[a.dir].y, dir: a.dir };
+            } else {
+              prox = decidirIA(a);
+            }
+            if (!prox) { a.dir = null; return; }
+            a.dir = prox.dir;
+            a.alvo = { x: prox.x, y: prox.y };
+          }
+          var dx = a.alvo.x - a.fx, dy = a.alvo.y - a.fy;
+          var dist = Math.abs(dx) + Math.abs(dy);
+          if (dist <= restante) {
+            a.fx = a.alvo.x; a.fy = a.alvo.y;
+            a.cx = a.alvo.x; a.cy = a.alvo.y;
+            a.alvo = null;
+            restante -= dist;
+            if (a.cx === QUEIJO.x && a.cy === QUEIJO.y) { terminar(a); return; }
+          } else {
+            a.fx += Math.sign(dx) * restante;
+            a.fy += Math.sign(dy) * restante;
+            restante = 0;
+          }
+        }
+      }
+
+      function resolverEncontros() {
+        for (var i = 0; i < animais.length; i++) {
+          for (var j = i + 1; j < animais.length; j++) {
+            var a = animais[i], b = animais[j];
+            if (a.congelado > 0 || b.congelado > 0) continue;
+            if (a.protecao > 0 || b.protecao > 0) continue;
+            var d = Math.abs(a.fx - b.fx) + Math.abs(a.fy - b.fy);
+            if (d < 0.55) {
+              var vencedor = VENCE[a.tipo] === b.tipo ? a : b;
+              var perdedor = vencedor === a ? b : a;
+              var frase = FRASE[vencedor.tipo + ">" + perdedor.tipo];
+              // perdedor volta para o começo
+              perdedor.fx = 0; perdedor.cx = 0;
+              perdedor.fy = ENTRADAS[perdedor.tipo]; perdedor.cy = ENTRADAS[perdedor.tipo];
+              perdedor.alvo = null; perdedor.dir = null;
+              perdedor.congelado = 1.6; perdedor.protecao = 3;
+              vencedor.congelado = Math.max(vencedor.congelado, 0.35);
+              if (vencedor.ehJogador) {
+                duelosVencidos++;
+                el("hud-duelos").textContent = "Duelos vencidos: " + duelosVencidos;
+                mostrarMensagem(frase + " Ponto para você!", "festa");
+                somEncontro(true);
+              } else if (perdedor.ehJogador) {
+                mostrarMensagem(frase + " Você voltou para o começo!", "alerta");
+                somEncontro(false);
+              } else {
+                mostrarMensagem(frase);
+                somEncontro(false);
+              }
+            }
+          }
+        }
+      }
+
+      // ================= Desenho =================
+      var cv = el("cv"), ctx = cv.getContext("2d");
+      var cell = 30;
+      function ajustarCanvas() {
+        var larguraCSS = cv.clientWidth || 630;
+        cell = larguraCSS / COLS;
+        var alturaCSS = cell * ROWS;
+        var dpr = window.devicePixelRatio || 1;
+        cv.width = Math.round(larguraCSS * dpr);
+        cv.height = Math.round(alturaCSS * dpr);
+        cv.style.height = alturaCSS + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", ajustarCanvas);
+
+      function desenharQueijo(cx, cy, t) {
+        var x = (cx + 0.5) * cell, y = (cy + 0.5) * cell, r = cell * 0.42;
+        var brilho = 0.75 + 0.25 * Math.sin(t / 300);
+        ctx.save();
+        ctx.globalAlpha = 0.35 * brilho;
+        ctx.fillStyle = "#ffd93b";
+        ctx.beginPath(); ctx.arc(x, y, r * 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        ctx.beginPath();
+        ctx.moveTo(x - r, y + r * 0.7);
+        ctx.lineTo(x + r, y + r * 0.7);
+        ctx.lineTo(x + r, y - r * 0.7);
+        ctx.closePath();
+        ctx.fillStyle = "#ffc93b"; ctx.fill();
+        ctx.lineWidth = Math.max(1.5, cell * 0.06); ctx.strokeStyle = "#d99400"; ctx.stroke();
+        ctx.fillStyle = "#e8a200";
+        var buracos = [[-0.35, 0.25, 0.16], [0.3, -0.25, 0.13], [0.45, 0.35, 0.1], [-0.05, -0.05, 0.09]];
+        for (var i = 0; i < buracos.length; i++) {
+          ctx.beginPath();
+          ctx.arc(x + buracos[i][0] * r, y + buracos[i][1] * r, buracos[i][2] * r + 1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function desenharAnimal(a, t) {
+        var x = (a.fx + 0.5) * cell;
+        var bobY = Math.sin(t / 160 + a.bob) * cell * 0.03;
+        var y = (a.fy + 0.5) * cell + bobY;
+        var r = cell * 0.40;
+        var info = INFO[a.tipo];
+        ctx.save();
+        ctx.translate(x, y);
+        // anel do jogador / proteção
+        if (a.ehJogador) {
+          ctx.beginPath(); ctx.arc(0, 0, r * 1.22, 0, Math.PI * 2);
+          ctx.lineWidth = Math.max(2, cell * 0.09); ctx.strokeStyle = "#ffb703"; ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 1.62); ctx.lineTo(-r * 0.28, -r * 1.28); ctx.lineTo(r * 0.28, -r * 1.28);
+          ctx.closePath(); ctx.fillStyle = "#ffb703"; ctx.fill();
+        }
+        if (a.protecao > 0) {
+          ctx.beginPath(); ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2);
+          ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(42,157,92,.8)"; ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (a.congelado > 0 && !a.ehJogador) ctx.globalAlpha = 0.55;
+
+        if (a.tipo === "rato") {
+          // cauda
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.8, r * 0.5);
+          ctx.quadraticCurveTo(-r * 1.5, r * 0.9, -r * 1.15, r * 0.05);
+          ctx.lineWidth = Math.max(1.5, r * 0.16); ctx.strokeStyle = "#e0658a"; ctx.stroke();
+          // orelhas
+          ctx.beginPath(); ctx.arc(-r * 0.55, -r * 0.62, r * 0.42, 0, Math.PI * 2); ctx.fillStyle = info.cor; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = info.corEsc; ctx.stroke();
+          ctx.beginPath(); ctx.arc(r * 0.55, -r * 0.62, r * 0.42, 0, Math.PI * 2); ctx.fillStyle = info.cor; ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(-r * 0.55, -r * 0.62, r * 0.2, 0, Math.PI * 2); ctx.fillStyle = "#f9a8c9"; ctx.fill();
+          ctx.beginPath(); ctx.arc(r * 0.55, -r * 0.62, r * 0.2, 0, Math.PI * 2); ctx.fillStyle = "#f9a8c9"; ctx.fill();
+        }
+        if (a.tipo === "gato") {
+          ctx.fillStyle = info.cor; ctx.strokeStyle = info.corEsc; ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.72, -r * 0.42); ctx.lineTo(-r * 0.55, -r * 1.05); ctx.lineTo(-r * 0.12, -r * 0.72);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(r * 0.72, -r * 0.42); ctx.lineTo(r * 0.55, -r * 1.05); ctx.lineTo(r * 0.12, -r * 0.72);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        if (a.tipo === "cachorro") {
+          ctx.fillStyle = "#8a5a2b";
+          ctx.beginPath(); ctx.ellipse(-r * 0.88, 0, r * 0.3, r * 0.62, 0.15, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(r * 0.88, 0, r * 0.3, r * 0.62, -0.15, 0, Math.PI * 2); ctx.fill();
+        }
+        // cabeça / corpo
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = info.cor; ctx.fill();
+        ctx.lineWidth = Math.max(1.5, cell * 0.05); ctx.strokeStyle = info.corEsc; ctx.stroke();
+        // focinho do cachorro
+        if (a.tipo === "cachorro") {
+          ctx.beginPath(); ctx.ellipse(0, r * 0.32, r * 0.45, r * 0.32, 0, 0, Math.PI * 2);
+          ctx.fillStyle = "#f3ddba"; ctx.fill();
+        }
+        // olhos
+        ctx.fillStyle = "#12314e";
+        ctx.beginPath(); ctx.arc(-r * 0.36, -r * 0.12, r * 0.13, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(r * 0.36, -r * 0.12, r * 0.13, 0, Math.PI * 2); ctx.fill();
+        // nariz
+        ctx.beginPath();
+        if (a.tipo === "cachorro") { ctx.ellipse(0, r * 0.2, r * 0.18, r * 0.13, 0, 0, Math.PI * 2); ctx.fillStyle = "#12314e"; }
+        else { ctx.ellipse(0, r * 0.22, r * 0.15, r * 0.11, 0, 0, Math.PI * 2); ctx.fillStyle = "#e0658a"; }
+        ctx.fill();
+        // bigodes do gato e do rato
+        if (a.tipo !== "cachorro") {
+          ctx.strokeStyle = info.corEsc; ctx.lineWidth = Math.max(1, r * 0.07);
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.95, r * 0.15); ctx.lineTo(-r * 0.35, r * 0.25);
+          ctx.moveTo(-r * 0.9, r * 0.42); ctx.lineTo(-r * 0.35, r * 0.35);
+          ctx.moveTo(r * 0.95, r * 0.15); ctx.lineTo(r * 0.35, r * 0.25);
+          ctx.moveTo(r * 0.9, r * 0.42); ctx.lineTo(r * 0.35, r * 0.35);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function desenhar(t) {
+        var W = cell * COLS, H = cell * ROWS;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = "#eef8ff";
+        ctx.fillRect(0, 0, W, H);
+        // piso das entradas
+        for (var tipo in ENTRADAS) {
+          ctx.fillStyle = INFO[tipo].cor;
+          ctx.globalAlpha = 0.25;
+          ctx.fillRect(0, ENTRADAS[tipo] * cell, cell, cell);
+          ctx.globalAlpha = 1;
+        }
+        // piso do queijo
+        ctx.fillStyle = "rgba(255,201,59,.30)";
+        ctx.fillRect(QUEIJO.x * cell, QUEIJO.y * cell, cell, cell);
+        desenharQueijo(QUEIJO.x, QUEIJO.y, t);
+        // paredes
+        ctx.strokeStyle = "#14406e";
+        ctx.lineWidth = Math.max(2.5, cell * 0.20);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        for (var y = 0; y < ROWS; y++) {
+          for (var x = 0; x < COLS; x++) {
+            var w = walls[y][x], px = x * cell, py = y * cell;
+            if (w.n) { ctx.moveTo(px, py); ctx.lineTo(px + cell, py); }
+            if (w.w) { ctx.moveTo(px, py); ctx.lineTo(px, py + cell); }
+            if (x === COLS - 1 && w.e) { ctx.moveTo(px + cell, py); ctx.lineTo(px + cell, py + cell); }
+            if (y === ROWS - 1 && w.s) { ctx.moveTo(px, py + cell); ctx.lineTo(px + cell, py + cell); }
+          }
+        }
+        ctx.stroke();
+        // animais (o do jogador por último, por cima)
+        var ordenados = animais.slice().sort(function (p, q) { return (p.ehJogador ? 1 : 0) - (q.ehJogador ? 1 : 0); });
+        for (var i = 0; i < ordenados.length; i++) desenharAnimal(ordenados[i], t);
+      }
+
+      // ================= Loop =================
+      var ultimoFrame = 0;
+      function loop(t) {
+        if (cv.clientWidth && Math.abs(cv.clientWidth - cell * COLS) > 2) ajustarCanvas();
+        if (!rodando) { desenhar(t); return; }
+        var dt = Math.min(0.05, (t - ultimoFrame) / 1000);
+        ultimoFrame = t;
+        for (var i = 0; i < animais.length; i++) {
+          passoAnimal(animais[i], dt);
+          if (!rodando) break;
+        }
+        if (rodando) {
+          resolverEncontros();
+          el("hud-tempo").textContent = formatarTempo(t - inicioTempo);
+        }
+        desenhar(t);
+        if (rodando) requestAnimationFrame(loop);
+      }
+
+      // ================= Entradas =================
+      el("escolha-gato").addEventListener("click", function () { iniciar("gato"); });
+      el("escolha-rato").addEventListener("click", function () { iniciar("rato"); });
+      el("escolha-cachorro").addEventListener("click", function () { iniciar("cachorro"); });
+      el("btn-reiniciar").addEventListener("click", function () { iniciar(jogadorTipo); });
+      el("btn-de-novo").addEventListener("click", function () { iniciar(jogadorTipo); });
+      el("btn-trocar").addEventListener("click", voltarEscolha);
+      el("btn-outro").addEventListener("click", voltarEscolha);
+
+      var TECLAS = {
+        ArrowUp: "n", ArrowDown: "s", ArrowLeft: "w", ArrowRight: "e",
+        w: "n", s: "s", a: "w", d: "e", W: "n", S: "s", A: "w", D: "e"
+      };
+      document.addEventListener("keydown", function (ev) {
+        var d = TECLAS[ev.key];
+        if (d && rodando) { dirDesejada = d; ev.preventDefault(); }
+      });
+
+      function ligarBotao(id, dir) {
+        var b = el(id);
+        var ligar = function (ev) { ev.preventDefault(); dirDesejada = dir; };
+        b.addEventListener("pointerdown", ligar);
+        b.addEventListener("touchstart", ligar, { passive: false });
+        b.addEventListener("mousedown", ligar);
+      }
+      ligarBotao("btn-cima", "n");
+      ligarBotao("btn-baixo", "s");
+      ligarBotao("btn-esq", "w");
+      ligarBotao("btn-dir", "e");
+
+      // Desenho inicial (atrás da tela de escolha, só para dimensionar)
+      gerarLabirinto();
+      sortearQueijo();
+      ajustarCanvas();
+    </script>
+  </body>
+</html>
