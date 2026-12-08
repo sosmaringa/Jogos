@@ -102,6 +102,15 @@
         box-shadow: 0 5px 0 var(--btn-edge);
       }
       .big-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--btn-edge); }
+      .level-select { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .lvl-btn {
+        font: inherit; font-weight: 800; font-size: 15px; line-height: 1.3;
+        padding: 9px 16px; border-radius: 12px; cursor: pointer;
+        border: 3px solid var(--panel-edge); background: transparent; color: var(--ink);
+      }
+      .lvl-btn small { display: block; font-weight: 600; font-size: 12px; opacity: 0.85; }
+      .lvl-btn.selected { background: var(--btn-bg); color: var(--btn-ink); box-shadow: 0 4px 0 var(--btn-edge); }
+      .lvl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
       .touch {
         display: none; margin-top: 10px;
         justify-content: space-between; align-items: center; gap: 10px;
@@ -129,7 +138,7 @@
   <body>
     <div class="wrap">
       <div class="hud" aria-live="polite">
-        <span>FASE 1-1</span>
+        <span id="hudLevel">FASE 1-1 · VALE VERDE</span>
         <span><span class="coin-dot" aria-hidden="true"></span>MOEDAS <span id="hudCoins">0</span></span>
         <span>PONTOS <span id="hudScore">0</span></span>
         <span>VIDAS <span id="hudLives">3</span></span>
@@ -148,6 +157,13 @@
                e capaz de quebrar tijolos.</p>
             <p>Encontrou um cano alto demais? Aperte <b>pular duas vezes seguidas</b>: no ar, o Lino faz um
                <b>pulo duplo</b>, mais alto que o primeiro, com faíscas azuis e um som especial!</p>
+            <p>Termine a <b>Fase 1-1</b> para desbloquear a <b>Fase 2-1 — Caverna dos Cristais</b>: uma fase ao
+               pôr do sol com um trecho subterrâneo cheio de plataformas, mais moedas e blocos, os
+               <b>Espinhudos</b> (não pule neles!) e os <b>Zumbidores</b> voadores.</p>
+            <div class="level-select" role="group" aria-label="Escolha a fase">
+              <button class="lvl-btn selected" id="btnLvl1" type="button">FASE 1-1<small>Vale Verde</small></button>
+              <button class="lvl-btn" id="btnLvl2" type="button" disabled>FASE 2-1<small>Caverna dos Cristais — bloqueada</small></button>
+            </div>
             <button class="big-btn" id="btnStart" type="button">▶ JOGAR</button>
             <p class="controls-note" style="margin-top:10px">Teclado: <b>← →</b> andar · <b>↑</b> ou <b>Espaço</b> pular (2× = pulo duplo)<br />
                No celular, use os botões na tela — toque em PULAR duas vezes para o pulo duplo.</p>
@@ -158,6 +174,7 @@
           <div class="card">
             <h2 id="endTitle">Fase completa!</h2>
             <p id="endText"></p>
+            <button class="big-btn" id="btnNext" type="button" hidden>FASE 2-1 ▶</button>
             <button class="big-btn" id="btnAgain" type="button">↻ JOGAR DE NOVO</button>
           </div>
         </div>
@@ -173,7 +190,9 @@
 
       <p class="help">Ajude o Lino a chegar à bandeira: pule em cima dos Gosmas para derrotá-los, não caia nos buracos
          e cuidado para o tempo não acabar. Para passar dos canos mais altos, aperte o botão de pular
-         <b>duas vezes seguidas</b> — o segundo pulo é o <b>pulo duplo</b>, bem mais alto! Boa sorte, explorador!</p>
+         <b>duas vezes seguidas</b> — o segundo pulo é o <b>pulo duplo</b>, bem mais alto!
+         Na Fase 2-1, cuidado redobrado: nos <b>Espinhudos</b> não se pode pular (os espinhos machucam!)
+         e os <b>Zumbidores</b> voam pela caverna. Boa sorte, explorador!</p>
     </div>
 
     <script>
@@ -269,10 +288,17 @@
       function column(x, h) { for (var i = 0; i < h; i++) setT(x, GROUND_TOP - 1 - i, "hard"); }
       function addCoin(tx, ty) { coins.push({ x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2, taken: false, ph: (tx * 7 + ty * 13) % 6 }); }
       function coinRow(x0, x1, ty) { for (var x = x0; x <= x1; x++) addCoin(x, ty); }
-      function addEnemy(tx) { enemies.push({ x: tx * TILE + 6, y: (GROUND_TOP - 1) * TILE + 6, w: 30, h: 28, vx: -42, vy: 0, alive: true, squash: 0, anim: Math.random() * 6 }); }
+      function addEnemy(tx) { enemies.push({ type: "gosma", x: tx * TILE + 6, y: (GROUND_TOP - 1) * TILE + 6, w: 30, h: 28, vx: -42, vy: 0, alive: true, squash: 0, anim: Math.random() * 6 }); }
+      function addSpiky(tx) { enemies.push({ type: "espinho", x: tx * TILE + 4, y: (GROUND_TOP - 1) * TILE + 12, w: 32, h: 24, vx: -58, vy: 0, alive: true, squash: 0, anim: Math.random() * 6 }); }
+      function addFlyer(tx, ty) { enemies.push({ type: "voador", x: tx * TILE + 4, y: ty * TILE, baseY: ty * TILE, homeX: tx * TILE + 4, w: 32, h: 24, vx: -72, vy: 0, alive: true, squash: 0, anim: Math.random() * 6, ph: Math.random() * 6 }); }
 
       var FLAG_TILE = 152;
-      function buildLevel() {
+      var CHECK_TILE = 80, FORT_TILE = 160, TIME_START = 300, THEME = "day", CAVE = null;
+      var LEVEL_NAME = "FASE 1-1";
+      var currentLevel = 1, selectedLevel = 1, unlocked = 1;
+      function buildLevel1() {
+        LEVEL_TILES = 172; FLAG_TILE = 152; CHECK_TILE = 80; FORT_TILE = 160; TIME_START = 300;
+        THEME = "day"; CAVE = null; LEVEL_NAME = "FASE 1-1";
         grid = new Map(); coins = []; enemies = []; particles = []; popups = []; items = []; bounce = new Map();
         var pits = [[41,42],[60,62],[85,88],[110,112]];
         function inPit(x) { for (var i = 0; i < pits.length; i++) if (x >= pits[i][0] && x <= pits[i][1]) return true; return false; }
@@ -317,6 +343,74 @@
         // Inimigos (Gosmas)
         [16, 23, 44, 51, 75, 79, 91, 96, 121, 124, 130, 134].forEach(addEnemy);
       }
+
+      // ---------- Fase 2-1: Caverna dos Cristais (pôr do sol + trecho subterrâneo) ----------
+      function buildLevel2() {
+        LEVEL_TILES = 220; FLAG_TILE = 204; CHECK_TILE = 105; FORT_TILE = 213; TIME_START = 400;
+        THEME = "sunset"; CAVE = { from: 70, to: 140 }; LEVEL_NAME = "FASE 2-1";
+        grid = new Map(); coins = []; enemies = []; particles = []; popups = []; items = []; bounce = new Map();
+        var pits = [[38,39],[96,98],[150,152],[178,179]];
+        function inPit(x) { for (var i = 0; i < pits.length; i++) if (x >= pits[i][0] && x <= pits[i][1]) return true; return false; }
+        for (var x = 0; x < LEVEL_TILES; x++) {
+          if (!inPit(x)) { setT(x, 11, "ground"); setT(x, 12, "ground"); }
+        }
+        // Chão de pedra e teto da caverna
+        for (var cx = CAVE.from; cx <= CAVE.to; cx++) {
+          if (!inPit(cx)) { setT(cx, 11, "cavefloor"); setT(cx, 12, "rock"); }
+          setT(cx, 0, "rock"); setT(cx, 1, "rock");
+        }
+        [75, 87, 99, 111, 123, 135].forEach(function (rx) { setT(rx, 2, "rock"); setT(rx + 1, 2, "rock"); });
+        // --- Trecho 1: colinas do pôr do sol ---
+        setT(8, 7, "question"); setT(9, 7, "brick"); setT(10, 7, "power"); setT(11, 7, "brick"); setT(12, 7, "question");
+        setT(10, 3, "question");
+        pipe(17, 2); pipe(25, 3); pipe(32, 4);
+        coinRow(20, 22, 8); coinRow(27, 29, 7);
+        addCoin(4, 9); addCoin(5, 8); addCoin(6, 9);
+        addCoin(36, 8); addCoin(41, 8); coinRow(38, 39, 7);
+        for (var px = 44; px <= 47; px++) setT(px, 7, "hard");
+        coinRow(44, 47, 6);
+        setT(50, 7, "question"); setT(52, 7, "question");
+        column(57, 1); column(58, 2); column(59, 3); column(60, 3); column(61, 2); column(62, 1);
+        addCoin(59, 6); addCoin(60, 6);
+        coinRow(64, 67, 8);
+        // --- Trecho 2: dentro da caverna ---
+        setT(73, 7, "question"); setT(74, 7, "brick"); setT(79, 6, "question");
+        setT(83, 7, "brick"); setT(84, 7, "power"); setT(85, 7, "brick");
+        coinRow(76, 78, 9); coinRow(88, 91, 8);
+        setT(93, 8, "hard"); setT(94, 8, "hard");
+        setT(96, 7, "hard"); setT(97, 7, "hard"); setT(98, 7, "hard");
+        setT(100, 8, "hard"); setT(101, 8, "hard");
+        coinRow(95, 99, 5);
+        pipe(106, 2);
+        setT(110, 7, "question"); setT(114, 7, "question"); setT(118, 7, "power");
+        coinRow(120, 123, 9);
+        for (var qx = 126; qx <= 129; qx++) setT(qx, 6, "hard");
+        coinRow(126, 129, 5);
+        setT(133, 7, "brick"); setT(134, 7, "question"); setT(135, 7, "brick");
+        coinRow(137, 139, 8);
+        // --- Trecho 3: saída da caverna e reta final ---
+        pipe(146, 3);
+        coinRow(150, 152, 7);
+        setT(156, 7, "question"); setT(157, 7, "brick"); setT(158, 7, "question");
+        for (var rx2 = 162; rx2 <= 165; rx2++) setT(rx2, 7, "hard");
+        coinRow(162, 165, 6);
+        column(170, 2); column(171, 3); column(172, 4); column(173, 4); column(174, 3); column(175, 2);
+        addCoin(172, 6); addCoin(173, 6);
+        coinRow(180, 183, 8);
+        setT(186, 7, "power"); setT(190, 7, "question");
+        coinRow(192, 194, 8);
+        stairsUp(196, 8);
+        setT(FLAG_TILE, 10, "hard"); // base da bandeira da fase 2
+        // Inimigos: Gosmas, Espinhudos e Zumbidores
+        [14, 21, 29, 42, 48, 55, 65].forEach(addEnemy);
+        addSpiky(36); addSpiky(63);
+        addSpiky(78); addSpiky(104); addSpiky(121); addSpiky(131);
+        addFlyer(90, 5); addFlyer(116, 4); addFlyer(136, 5);
+        [144, 154, 160, 168, 184, 188].forEach(addEnemy);
+        addSpiky(176); addSpiky(191);
+        addFlyer(148, 6); addFlyer(182, 6);
+      }
+      function buildLevel(n) { if (n === 2) buildLevel2(); else buildLevel1(); }
 
       // ---------- Física e colisão ----------
       function collideMove(e, dt, opts) {
@@ -445,7 +539,7 @@
         if (p.x < 0) p.x = 0;
         var maxX = LEVEL_TILES * TILE - p.w;
         if (p.x > maxX) p.x = maxX;
-        if (p.x > 80 * TILE && checkpointX < 80 * TILE) checkpointX = 80 * TILE;
+        if (p.x > CHECK_TILE * TILE && checkpointX < CHECK_TILE * TILE) checkpointX = CHECK_TILE * TILE;
         if (p.y > VIEW_H + 60) { startDeath(true); return; }
         // Bandeira!
         var poleX = FLAG_TILE * TILE + 17;
@@ -469,11 +563,12 @@
           state = "over";
           endTitle.textContent = "Fim de jogo";
           endText.innerHTML = "O Lino ficou sem vidas!<br />Você fez <b>" + score + "</b> pontos e pegou <b>" + coinCount + "</b> moedas.";
+          btnNext.hidden = true;
           ovEnd.hidden = false;
         } else {
-          buildLevel();
+          buildLevel(currentLevel);
           player = newPlayer(checkpointX);
-          timeLeft = 300; timeAcc = 0;
+          timeLeft = TIME_START; timeAcc = 0;
           camX = Math.max(0, Math.min(LEVEL_TILES * TILE - VIEW_W, player.x - VIEW_W * 0.42));
           state = "playing";
         }
@@ -486,6 +581,14 @@
           if (!e.alive) { if (e.squash > 0) e.squash -= dt; return; }
           if (Math.abs(e.x - player.x) > 1050) return;
           e.anim += dt;
+          if (e.type === "voador") {
+            // Zumbidor: voa para lá e para cá, subindo e descendo em onda
+            e.x += e.vx * dt;
+            if (e.x < e.homeX - 170) { e.x = e.homeX - 170; e.vx = Math.abs(e.vx); }
+            if (e.x > e.homeX + 170) { e.x = e.homeX + 170; e.vx = -Math.abs(e.vx); }
+            e.y = e.baseY + Math.sin(e.anim * 3.2 + e.ph) * 26;
+            return;
+          }
           e.vy += 2300 * dt; if (e.vy > 950) e.vy = 950;
           var oldVx = e.vx;
           collideMove(e, dt, null);
@@ -500,7 +603,10 @@
           if (Math.abs(e.x - p.x) > 900) return;
           if (overlap(p, e)) {
             var stomp = p.vy > 60 && (p.y + p.h) - e.y < 22;
-            if (stomp) {
+            if (stomp && e.type === "espinho") {
+              // Espinhudo não pode ser pisado: os espinhos machucam!
+              hurtPlayer();
+            } else if (stomp) {
               killEnemy(e); addScore(100); addPopup(e.x + 2, e.y - 8, "100"); sfx("stomp");
               p.vy = keys.jump ? -650 : -440; p.y = e.y - p.h - 1; p.jumps = 1; p.djTime = 0;
               burst(e.x + 15, e.y + 8, "#b39ddb", 6, 120);
@@ -547,8 +653,13 @@
         var bonus = timeLeft * 10;
         addScore(bonus); sfx("win");
         player.vx = 0;
-        endText.innerHTML = "O Lino alcançou a bandeira!<br />Pontos: <b>" + score + "</b> (bônus de tempo: " + bonus + ")<br />Moedas: <b>" + coinCount + "</b> · Vidas restantes: <b>" + lives + "</b>";
-        updateHUD();
+        if (currentLevel === 1) unlocked = 2;
+        var extra = currentLevel === 1
+          ? "<br /><b>Você desbloqueou a Fase 2-1: a Caverna dos Cristais!</b>"
+          : "<br /><b>Você completou as duas fases do Mundo do Salto!</b>";
+        endText.innerHTML = "O Lino alcançou a bandeira!<br />Pontos: <b>" + score + "</b> (bônus de tempo: " + bonus + ")<br />Moedas: <b>" + coinCount + "</b> · Vidas restantes: <b>" + lives + "</b>" + extra;
+        btnNext.hidden = currentLevel !== 1;
+        updateHUD(); updateLevelButtons();
       }
       function stepClear(dt) {
         clearTimer += dt;
@@ -560,7 +671,7 @@
         if (p.vx > 0) p.dir = 1;
         collideMove(p, dt, null);
         if (Math.random() < dt * 6) burst(FLAG_TILE * TILE + 20 + (Math.random() - 0.5) * 130, 90 + Math.random() * 120, ["#ffd54f", "#66bb6a", "#42a5f5", "#ef5350"][Math.floor(Math.random() * 4)], 4, 130);
-        if (clearTimer > 1.9) { state = "won"; endTitle.textContent = "🎉 Fase completa!"; ovEnd.hidden = false; }
+        if (clearTimer > 1.9) { state = "won"; endTitle.textContent = currentLevel === 1 ? "🎉 Fase 1-1 completa!" : "🎉 Você zerou o Mundo do Salto!"; ovEnd.hidden = false; }
       }
       function stepDying(dt) {
         deathTimer += dt;
@@ -602,9 +713,35 @@
       // ---------- Desenho ----------
       function rnd(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
       function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
-      function drawBackground() {
+      function drawCaveBackground() {
         var g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-        g.addColorStop(0, "#4aa8ec"); g.addColorStop(0.7, "#8ecdf7"); g.addColorStop(1, "#c8ecff");
+        g.addColorStop(0, "#12141f"); g.addColorStop(0.6, "#1d2133"); g.addColorStop(1, "#2a2f47");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+        // Cristais brilhantes nas paredes
+        for (var i = 0; i < 34; i++) {
+          var cxp = i * 300 + rnd(i * 19) * 170 - camX * 0.45;
+          cxp = ((cxp % 2400) + 2400) % 2400 - 300;
+          var cyp = 130 + rnd(i * 23) * 290, s = 5 + rnd(i * 29) * 8;
+          ctx.fillStyle = i % 3 ? "rgba(110,231,216,0.75)" : "rgba(179,157,219,0.8)";
+          ctx.beginPath(); ctx.moveTo(cxp, cyp - s); ctx.lineTo(cxp + s * 0.55, cyp); ctx.lineTo(cxp, cyp + s); ctx.lineTo(cxp - s * 0.55, cyp); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.55)";
+          ctx.beginPath(); ctx.moveTo(cxp, cyp - s * 0.55); ctx.lineTo(cxp + s * 0.28, cyp); ctx.lineTo(cxp, cyp + s * 0.2); ctx.lineTo(cxp - s * 0.28, cyp); ctx.closePath(); ctx.fill();
+        }
+        // Estalactites penduradas
+        ctx.fillStyle = "#232839";
+        for (var j = 0; j < 22; j++) {
+          var sxp = j * 190 + rnd(j * 7) * 90 - camX * 0.7;
+          sxp = ((sxp % 2200) + 2200) % 2200 - 260;
+          var len = 26 + rnd(j * 13) * 46;
+          ctx.beginPath(); ctx.moveTo(sxp, 78); ctx.lineTo(sxp + 15, 78 + len); ctx.lineTo(sxp + 30, 78); ctx.closePath(); ctx.fill();
+        }
+      }
+      function drawBackground() {
+        var midTile = Math.floor((camX + VIEW_W / 2) / TILE);
+        if (CAVE && midTile >= CAVE.from && midTile <= CAVE.to) { drawCaveBackground(); return; }
+        var g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+        if (THEME === "sunset") { g.addColorStop(0, "#e2703a"); g.addColorStop(0.55, "#f2a65a"); g.addColorStop(1, "#ffe3ae"); }
+        else { g.addColorStop(0, "#4aa8ec"); g.addColorStop(0.7, "#8ecdf7"); g.addColorStop(1, "#c8ecff"); }
         ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
         // Sol
         ctx.fillStyle = "#fff59d"; ctx.beginPath(); ctx.arc(852 - camX * 0.04, 66, 30, 0, Math.PI * 2); ctx.fill();
@@ -626,7 +763,7 @@
           var hx = h * 560 + rnd(h * 11) * 120 - camX * 0.55;
           hx = ((hx % 2600) + 2600) % 2600 - 500;
           var hr = 120 + rnd(h * 5) * 90;
-          ctx.fillStyle = h % 2 ? "#66bb6a" : "#57ab5e";
+          ctx.fillStyle = THEME === "sunset" ? (h % 2 ? "#7a9e43" : "#688735") : (h % 2 ? "#66bb6a" : "#57ab5e");
           ctx.beginPath(); ctx.ellipse(hx, GROUND_TOP * TILE + 6, hr, hr * 0.52, 0, Math.PI, Math.PI * 2); ctx.fill();
         }
         // Arbustos
@@ -684,6 +821,15 @@
           rect(sx + 3, sy + 3, TILE - 6, TILE - 6, "#cfd8dc");
           rect(sx + 3, sy + 3, TILE - 6, 4, "#eceff1");
           rect(sx, sy, TILE, 2, "#78909c"); rect(sx, sy + TILE - 2, TILE, 2, "#78909c");
+        } else if (t === "rock") {
+          rect(sx, sy, TILE, TILE, "#3d4457");
+          rect(sx, sy, TILE, 4, "#59637c"); rect(sx, sy + TILE - 4, TILE, 4, "#272c3d");
+          rect(sx + 6, sy + 15, 9, 6, "#2c3247"); rect(sx + 25, sy + 25, 10, 6, "#2c3247");
+          if (rnd(tx * 31 + ty * 17) > 0.72) { rect(sx + 16, sy + 8, 5, 5, "#6ee7d8"); rect(sx + 17, sy + 9, 3, 3, "#ccfff5"); }
+        } else if (t === "cavefloor") {
+          rect(sx, sy, TILE, TILE, "#4a4238");
+          rect(sx + 5, sy + 18, 7, 5, "#38312a"); rect(sx + 24, sy + 27, 8, 5, "#38312a"); rect(sx + 14, sy + 33, 5, 4, "#38312a");
+          if (!tileAt(tx, ty - 1)) { rect(sx, sy, TILE, 8, "#6b5f4c"); rect(sx, sy, TILE, 3, "#8a7c64"); }
         } else if (t === "pipeTL" || t === "pipeTR" || t === "pipeL" || t === "pipeR") {
           var top = (t === "pipeTL" || t === "pipeTR"), left = (t === "pipeTL" || t === "pipeL");
           var ex = top ? 3 : 0;
@@ -696,7 +842,7 @@
         }
       }
       function drawFort() {
-        var bx = 160 * TILE - camX, gy = GROUND_TOP * TILE;
+        var bx = FORT_TILE * TILE - camX, gy = GROUND_TOP * TILE;
         if (bx > VIEW_W + 260 || bx < -320) return;
         rect(bx, gy - 120, 190, 120, "#90a4ae");
         rect(bx, gy - 120, 190, 10, "#78909c");
@@ -715,14 +861,14 @@
         ctx.fillStyle = "#ffd54f"; ctx.beginPath(); ctx.arc(poleX, top - 6, 8, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#f9a825"; ctx.beginPath(); ctx.arc(poleX, top - 6, 5, 0, Math.PI * 2); ctx.fill();
         var fy = top + 14 + flagAnim * (bottom - top - 66);
-        ctx.fillStyle = "#2e7d32";
+        ctx.fillStyle = currentLevel === 2 ? "#7b1fa2" : "#2e7d32";
         ctx.beginPath(); ctx.moveTo(poleX - 4, fy); ctx.lineTo(poleX - 46, fy + 15); ctx.lineTo(poleX - 4, fy + 30); ctx.closePath(); ctx.fill();
         ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(poleX - 18, fy + 15, 6, 0, Math.PI * 2); ctx.fill();
         // Marco do meio do caminho (checkpoint)
-        var cpX = 80 * TILE + 18 - camX;
+        var cpX = CHECK_TILE * TILE + 18 - camX;
         if (cpX > -30 && cpX < VIEW_W + 30) {
           rect(cpX - 2, GROUND_TOP * TILE - 64, 4, 64, "#78909c");
-          ctx.fillStyle = checkpointX >= 80 * TILE ? "#2e7d32" : "#b0bec5";
+          ctx.fillStyle = checkpointX >= CHECK_TILE * TILE ? "#2e7d32" : "#b0bec5";
           ctx.beginPath(); ctx.moveTo(cpX + 2, GROUND_TOP * TILE - 64); ctx.lineTo(cpX + 26, GROUND_TOP * TILE - 56); ctx.lineTo(cpX + 2, GROUND_TOP * TILE - 48); ctx.closePath(); ctx.fill();
         }
       }
@@ -781,6 +927,69 @@
         ctx.globalAlpha = 1;
       }
       function drawEnemy(e) {
+        if (e.type === "espinho") drawEspinho(e);
+        else if (e.type === "voador") drawVoador(e);
+        else drawGosma(e);
+      }
+      function drawEspinho(e) {
+        var x = e.x - camX, y = e.y, w = e.w, h = e.h;
+        if (x < -60 || x > VIEW_W + 60) return;
+        if (!e.alive) {
+          if (e.squash <= 0) return;
+          ctx.fillStyle = "#37474f";
+          ctx.beginPath(); ctx.ellipse(x + w / 2, y + h - 5, w / 2, 5, 0, 0, Math.PI * 2); ctx.fill();
+          return;
+        }
+        var cxp = x + w / 2, cyp = y + h / 2 + 2, r = w / 2 - 1;
+        // Espinhos em volta do corpo
+        ctx.fillStyle = "#37474f";
+        for (var i = 0; i < 8; i++) {
+          var a = (i / 8) * Math.PI * 2 + Math.sin(e.anim * 6) * 0.06;
+          var x1 = cxp + Math.cos(a) * (r - 2), y1 = cyp + Math.sin(a) * (r - 2);
+          var x2 = cxp + Math.cos(a) * (r + 7), y2 = cyp + Math.sin(a) * (r + 7);
+          var px = Math.cos(a + Math.PI / 2) * 4, py = Math.sin(a + Math.PI / 2) * 4;
+          ctx.beginPath(); ctx.moveTo(x1 + px, y1 + py); ctx.lineTo(x2, y2); ctx.lineTo(x1 - px, y1 - py); ctx.closePath(); ctx.fill();
+        }
+        ctx.fillStyle = "#546e7a"; ctx.beginPath(); ctx.arc(cxp, cyp, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#78909c"; ctx.beginPath(); ctx.arc(cxp - r * 0.3, cyp - r * 0.3, r * 0.45, 0, Math.PI * 2); ctx.fill();
+        // Olhos vermelhos bravos
+        var look = e.vx > 0 ? 2 : -2;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(cxp - 6, cyp, 4.6, 0, Math.PI * 2); ctx.arc(cxp + 6, cyp, 4.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#d32f2f";
+        ctx.beginPath(); ctx.arc(cxp - 6 + look, cyp + 1, 2.4, 0, Math.PI * 2); ctx.arc(cxp + 6 + look, cyp + 1, 2.4, 0, Math.PI * 2); ctx.fill();
+      }
+      function drawVoador(e) {
+        var x = e.x - camX, y = e.y, w = e.w, h = e.h;
+        if (x < -60 || x > VIEW_W + 60) return;
+        if (!e.alive) {
+          if (e.squash <= 0) return;
+          ctx.fillStyle = "#f9a825";
+          ctx.beginPath(); ctx.ellipse(x + w / 2, y + h - 4, w / 2, 4, 0, 0, Math.PI * 2); ctx.fill();
+          return;
+        }
+        var flap = Math.sin(e.anim * 30) * 0.5;
+        // Asinhas batendo
+        ctx.fillStyle = "rgba(255,255,255,0.88)";
+        ctx.beginPath(); ctx.ellipse(x + w * 0.36, y - 4 - flap * 4, 10, 5, -0.5 - flap * 0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(x + w * 0.66, y - 4 + flap * 4, 10, 5, 0.5 + flap * 0.3, 0, Math.PI * 2); ctx.fill();
+        // Corpo de abelha listrado
+        ctx.fillStyle = "#ffb300";
+        ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill();
+        rect(x + w * 0.36, y + 5, 6, h - 10, "#37474f");
+        rect(x + w * 0.58, y + 5, 6, h - 10, "#37474f");
+        // Ferrão e olho
+        var dirF = e.vx > 0 ? 1 : -1;
+        ctx.fillStyle = "#37474f";
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2 - dirF * w / 2, y + h / 2 - 4);
+        ctx.lineTo(x + w / 2 - dirF * (w / 2 + 6), y + h / 2);
+        ctx.lineTo(x + w / 2 - dirF * w / 2, y + h / 2 + 4);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#263238";
+        ctx.beginPath(); ctx.arc(x + w / 2 + dirF * 7, y + h / 2 - 2, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      function drawGosma(e) {
         var x = e.x - camX, y = e.y, w = e.w, h = e.h;
         if (x < -60 || x > VIEW_W + 60) return;
         if (!e.alive) {
@@ -863,25 +1072,41 @@
       }
 
       // ---------- HUD e fluxo ----------
+      var hudLevel = document.getElementById("hudLevel");
       function updateHUD() {
+        hudLevel.textContent = LEVEL_NAME + (currentLevel === 2 ? " · CAVERNA DOS CRISTAIS" : " · VALE VERDE");
         hudCoins.textContent = coinCount;
         hudScore.textContent = score;
         hudLives.textContent = lives;
         hudTime.textContent = timeLeft;
       }
-      function startGame() {
+      var btnNext = document.getElementById("btnNext");
+      var btnLvl1 = document.getElementById("btnLvl1");
+      var btnLvl2 = document.getElementById("btnLvl2");
+      function updateLevelButtons() {
+        btnLvl1.classList.toggle("selected", selectedLevel === 1);
+        btnLvl2.classList.toggle("selected", selectedLevel === 2);
+        btnLvl2.disabled = unlocked < 2;
+        btnLvl2.querySelector("small").textContent = unlocked < 2 ? "Caverna dos Cristais — bloqueada" : "Caverna dos Cristais";
+      }
+      function startGame(level, keep) {
         audio();
-        score = 0; coinCount = 0; lives = 3; timeLeft = 300; timeAcc = 0;
+        currentLevel = level || 1; selectedLevel = currentLevel;
+        if (!keep) { score = 0; coinCount = 0; lives = 3; }
         checkpointX = 2 * TILE; flagAnim = 0;
-        buildLevel();
+        buildLevel(currentLevel);
+        timeLeft = TIME_START; timeAcc = 0;
         player = newPlayer(checkpointX);
         camX = 0;
         ovStart.hidden = true; ovEnd.hidden = true;
         state = "playing";
-        updateHUD();
+        updateHUD(); updateLevelButtons();
       }
-      document.getElementById("btnStart").addEventListener("click", startGame);
-      document.getElementById("btnAgain").addEventListener("click", startGame);
+      document.getElementById("btnStart").addEventListener("click", function () { startGame(selectedLevel); });
+      document.getElementById("btnAgain").addEventListener("click", function () { startGame(currentLevel); });
+      btnNext.addEventListener("click", function () { startGame(2, true); });
+      btnLvl1.addEventListener("click", function () { selectedLevel = 1; updateLevelButtons(); });
+      btnLvl2.addEventListener("click", function () { if (unlocked >= 2) { selectedLevel = 2; updateLevelButtons(); } });
 
       // ---------- Entrada: teclado ----------
       function pressJump() { keys.jump = true; if (player) player.jbuf = 0.12; }
@@ -891,7 +1116,7 @@
         else if (k === "ArrowRight" || k === "d" || k === "D") { keys.right = true; ev.preventDefault(); }
         else if (k === "ArrowUp" || k === "w" || k === "W" || k === " ") { if (!ev.repeat) pressJump(); ev.preventDefault(); }
         else if (k === "ArrowDown" || k === "s" || k === "S") ev.preventDefault();
-        if ((k === "Enter" || k === " ") && state === "ready") startGame();
+        if ((k === "Enter" || k === " ") && state === "ready") startGame(selectedLevel);
       });
       window.addEventListener("keyup", function (ev) {
         var k = ev.key;
@@ -917,9 +1142,9 @@
       bindHold("btnJump", pressJump, function () { keys.jump = false; });
 
       // ---------- Loop principal ----------
-      buildLevel();
+      buildLevel(1);
       player = newPlayer(2 * TILE);
-      updateHUD();
+      updateHUD(); updateLevelButtons();
       var lastTs = 0;
       function frame(ts) {
         requestAnimationFrame(frame);
