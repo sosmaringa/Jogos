@@ -160,9 +160,13 @@
             <p>Termine a <b>Fase 1-1</b> para desbloquear a <b>Fase 2-1 — Caverna dos Cristais</b>: uma fase ao
                pôr do sol com um trecho subterrâneo cheio de plataformas, mais moedas e blocos, os
                <b>Espinhudos</b> (não pule neles!) e os <b>Zumbidores</b> voadores.</p>
+            <p>Terminando a Fase 2-1, você libera a <b>Fase 3-1 — Reino da Lava</b>: um vulcão com vários
+               <b>trechos de lava</b> no chão — cair nela tira uma vida! — e <b>bolas de fogo</b> que pulam
+               da lava: nelas não dá para pisar, então desvie ou pule por cima.</p>
             <div class="level-select" role="group" aria-label="Escolha a fase">
               <button class="lvl-btn selected" id="btnLvl1" type="button">FASE 1-1<small>Vale Verde</small></button>
               <button class="lvl-btn" id="btnLvl2" type="button" disabled>FASE 2-1<small>Caverna dos Cristais — bloqueada</small></button>
+              <button class="lvl-btn" id="btnLvl3" type="button" disabled>FASE 3-1<small>Reino da Lava — bloqueada</small></button>
             </div>
             <button class="big-btn" id="btnStart" type="button">▶ JOGAR</button>
             <p class="controls-note" style="margin-top:10px">Teclado: <b>← →</b> andar · <b>↑</b> ou <b>Espaço</b> pular (2× = pulo duplo)<br />
@@ -192,7 +196,9 @@
          e cuidado para o tempo não acabar. Para passar dos canos mais altos, aperte o botão de pular
          <b>duas vezes seguidas</b> — o segundo pulo é o <b>pulo duplo</b>, bem mais alto!
          Na Fase 2-1, cuidado redobrado: nos <b>Espinhudos</b> não se pode pular (os espinhos machucam!)
-         e os <b>Zumbidores</b> voam pela caverna. Boa sorte, explorador!</p>
+         e os <b>Zumbidores</b> voam pela caverna. Na <b>Fase 3-1</b>, o chão tem trechos de <b>lava</b>:
+         cair nela tira uma vida, e as <b>bolas de fogo</b> que pulam da lava não podem ser pisadas —
+         desvie ou pule por cima delas! Boa sorte, explorador!</p>
     </div>
 
     <script>
@@ -204,6 +210,7 @@
       var TILE = 40, ROWS = 13;
       var LEVEL_TILES = 172;
       var GROUND_TOP = 11; // linha (tile) onde começa o chão
+      var LAVA_TOP = 466; // superfície da lava (fase 3), em pixels
 
       var hudCoins = document.getElementById("hudCoins");
       var hudScore = document.getElementById("hudScore");
@@ -246,6 +253,8 @@
         if (name === "die")   { [660,587,523,440,349,262].forEach(function(f,i){ tone(f, 0.13, "triangle", 0.13, null, i*0.1); }); }
         if (name === "win")   { [523,659,784,1047,784,1047,1319].forEach(function(f,i){ tone(f, 0.16, "square", 0.11, null, i*0.12); }); }
         if (name === "kick")  tone(300, 0.1, "square", 0.1, 700);
+        if (name === "fire")  tone(170, 0.28, "sawtooth", 0.07, 760);
+        if (name === "lava")  { tone(420, 0.5, "sawtooth", 0.12, 46); tone(210, 0.62, "triangle", 0.12, 38, 0.05); }
       }
 
       // ---------- Estado do jogo ----------
@@ -254,6 +263,7 @@
       var camX = 0, shake = 0;
       var grid = new Map();
       var coins = [], enemies = [], particles = [], popups = [], items = [];
+      var lavas = [], fireballs = []; // trechos de lava e bolas de fogo (fase 3)
       var bounce = new Map(); // "x,y" -> tempo inicial do quique do bloco
       var flagAnim = 0, clearTimer = 0, deathTimer = 0;
       var checkpointX = 2 * TILE;
@@ -291,6 +301,11 @@
       function addEnemy(tx) { enemies.push({ type: "gosma", x: tx * TILE + 6, y: (GROUND_TOP - 1) * TILE + 6, w: 30, h: 28, vx: -42, vy: 0, alive: true, squash: 0, anim: Math.random() * 6 }); }
       function addSpiky(tx) { enemies.push({ type: "espinho", x: tx * TILE + 4, y: (GROUND_TOP - 1) * TILE + 12, w: 32, h: 24, vx: -58, vy: 0, alive: true, squash: 0, anim: Math.random() * 6 }); }
       function addFlyer(tx, ty) { enemies.push({ type: "voador", x: tx * TILE + 4, y: ty * TILE, baseY: ty * TILE, homeX: tx * TILE + 4, w: 32, h: 24, vx: -72, vy: 0, alive: true, squash: 0, anim: Math.random() * 6, ph: Math.random() * 6 }); }
+      function addFireball(tx, power) {
+        // Bola de fogo da lava: espera escondida, pula bem alto e cai de volta na lava
+        fireballs.push({ x: tx * TILE + 7, y: LAVA_TOP - 8, w: 26, h: 26, vy: 0,
+                         wait: 0.4 + (fireballs.length * 0.53) % 1.9, power: power || 0, ph: fireballs.length * 1.7 });
+      }
 
       var FLAG_TILE = 152;
       var CHECK_TILE = 80, FORT_TILE = 160, TIME_START = 300, THEME = "day", CAVE = null;
@@ -300,6 +315,7 @@
         LEVEL_TILES = 172; FLAG_TILE = 152; CHECK_TILE = 80; FORT_TILE = 160; TIME_START = 300;
         THEME = "day"; CAVE = null; LEVEL_NAME = "FASE 1-1";
         grid = new Map(); coins = []; enemies = []; particles = []; popups = []; items = []; bounce = new Map();
+        lavas = []; fireballs = [];
         var pits = [[41,42],[60,62],[85,88],[110,112]];
         function inPit(x) { for (var i = 0; i < pits.length; i++) if (x >= pits[i][0] && x <= pits[i][1]) return true; return false; }
         for (var x = 0; x < LEVEL_TILES; x++) {
@@ -349,6 +365,7 @@
         LEVEL_TILES = 220; FLAG_TILE = 204; CHECK_TILE = 105; FORT_TILE = 213; TIME_START = 400;
         THEME = "sunset"; CAVE = { from: 70, to: 140 }; LEVEL_NAME = "FASE 2-1";
         grid = new Map(); coins = []; enemies = []; particles = []; popups = []; items = []; bounce = new Map();
+        lavas = []; fireballs = [];
         var pits = [[38,39],[96,98],[150,152],[178,179]];
         function inPit(x) { for (var i = 0; i < pits.length; i++) if (x >= pits[i][0] && x <= pits[i][1]) return true; return false; }
         for (var x = 0; x < LEVEL_TILES; x++) {
@@ -410,7 +427,72 @@
         addSpiky(176); addSpiky(191);
         addFlyer(148, 6); addFlyer(182, 6);
       }
-      function buildLevel(n) { if (n === 2) buildLevel2(); else buildLevel1(); }
+      // ---------- Fase 3-1: Reino da Lava (vulcão, trechos de lava e bolas de fogo) ----------
+      function buildLevel3() {
+        LEVEL_TILES = 232; FLAG_TILE = 216; CHECK_TILE = 110; FORT_TILE = 224; TIME_START = 400;
+        THEME = "volcano"; CAVE = null; LEVEL_NAME = "FASE 3-1";
+        grid = new Map(); coins = []; enemies = []; particles = []; popups = []; items = []; bounce = new Map();
+        // Sete trechos de lava no chão, de larguras variadas
+        lavas = [
+          { x0: 30, x1: 34 }, { x0: 55, x1: 61 }, { x0: 82, x1: 88 },
+          { x0: 115, x1: 121 }, { x0: 145, x1: 151 }, { x0: 175, x1: 182 }, { x0: 198, x1: 204 }
+        ];
+        fireballs = [];
+        function inLava(x) { for (var i = 0; i < lavas.length; i++) if (x >= lavas[i].x0 && x <= lavas[i].x1) return true; return false; }
+        for (var x = 0; x < LEVEL_TILES; x++) {
+          if (!inLava(x)) { setT(x, 11, "ashground"); setT(x, 12, "rock"); }
+        }
+        // Plataformas de pedra sobre a lava para atravessar os trechos mais largos
+        [[32,8],[57,8],[59,7],[84,8],[86,8],[117,7],[119,8],[147,8],[149,7],[177,8],[179,7],[181,8],[200,8],[202,7]]
+          .forEach(function (pl) { setT(pl[0], pl[1], "hard"); });
+        // --- Trecho A: entrada do reino ---
+        setT(8, 7, "question"); setT(9, 7, "brick"); setT(10, 7, "power"); setT(11, 7, "brick"); setT(12, 7, "question");
+        setT(10, 3, "question");
+        pipe(17, 2); pipe(24, 3);
+        addCoin(4, 9); addCoin(5, 8); addCoin(6, 9);
+        coinRow(19, 21, 8); coinRow(30, 34, 5);
+        // --- Trecho B ---
+        setT(38, 7, "question"); setT(40, 7, "power");
+        setT(50, 7, "brick"); setT(51, 7, "question"); setT(52, 7, "brick");
+        coinRow(43, 46, 8); coinRow(55, 61, 5);
+        // --- Trecho C ---
+        setT(66, 7, "question"); setT(70, 7, "question"); setT(74, 7, "power");
+        coinRow(76, 79, 8); coinRow(82, 88, 5);
+        // --- Trecho D (marco do meio do caminho no bloco 110) ---
+        setT(93, 7, "brick"); setT(94, 7, "question"); setT(95, 7, "brick");
+        pipe(100, 2);
+        setT(106, 7, "question");
+        coinRow(107, 109, 8); coinRow(115, 121, 5);
+        // --- Trecho E ---
+        setT(126, 7, "question"); setT(130, 7, "power");
+        setT(134, 7, "brick"); setT(135, 7, "question");
+        coinRow(138, 141, 8); coinRow(145, 151, 5);
+        // --- Trecho F: pirâmide de pedra ---
+        setT(156, 7, "question"); setT(160, 7, "question");
+        column(165, 1); column(166, 2); column(167, 3); column(168, 3); column(169, 2); column(170, 1);
+        addCoin(167, 6); addCoin(168, 6);
+        coinRow(175, 182, 5);
+        // --- Trecho G ---
+        setT(187, 7, "power"); setT(191, 7, "question");
+        coinRow(192, 195, 8); coinRow(198, 204, 5);
+        // --- Reta final ---
+        coinRow(209, 211, 4);
+        stairsUp(207, 8);
+        setT(FLAG_TILE, 10, "hard"); // base da bandeira da fase 3
+        // Inimigos: Gosmas, Espinhudos e Zumbidores (vários voando sobre a lava)
+        [14, 21, 27, 37, 43, 49, 64, 71, 78, 91, 98, 104, 112, 124, 132, 140, 154, 162, 171, 185, 194].forEach(addEnemy);
+        addSpiky(46); addSpiky(68); addSpiky(96); addSpiky(108); addSpiky(128); addSpiky(137); addSpiky(158); addSpiky(168); addSpiky(189);
+        addFlyer(45, 6); addFlyer(58, 5); addFlyer(85, 5); addFlyer(100, 5); addFlyer(118, 5); addFlyer(148, 5); addFlyer(160, 6); addFlyer(178, 5); addFlyer(201, 5);
+        // Bolas de fogo pulando da lava (o segundo número é a força do pulo)
+        addFireball(31, 0); addFireball(33, 1);
+        addFireball(56, 1); addFireball(60, 0);
+        addFireball(83, 0); addFireball(87, 1);
+        addFireball(116, 1); addFireball(120, 0);
+        addFireball(146, 0); addFireball(150, 1);
+        addFireball(176, 1); addFireball(179, 0); addFireball(181, 1);
+        addFireball(199, 0); addFireball(203, 1);
+      }
+      function buildLevel(n) { if (n === 3) buildLevel3(); else if (n === 2) buildLevel2(); else buildLevel1(); }
 
       // ---------- Física e colisão ----------
       function collideMove(e, dt, opts) {
@@ -541,6 +623,17 @@
         if (p.x > maxX) p.x = maxX;
         if (p.x > CHECK_TILE * TILE && checkpointX < CHECK_TILE * TILE) checkpointX = CHECK_TILE * TILE;
         if (p.y > VIEW_H + 60) { startDeath(true); return; }
+        // Lava (fase 3): encostar na lava perde a vida, mesmo estando grandão
+        for (var li = 0; li < lavas.length; li++) {
+          var seg = lavas[li];
+          if (p.x + p.w > seg.x0 * TILE + 6 && p.x < (seg.x1 + 1) * TILE - 6 && p.y + p.h >= LAVA_TOP + 2) {
+            burst(p.x + p.w / 2, LAVA_TOP, "#ff7043", 14, 210);
+            burst(p.x + p.w / 2, LAVA_TOP, "#ffd54f", 8, 150);
+            sfx("lava");
+            startDeath(true);
+            return;
+          }
+        }
         // Bandeira!
         var poleX = FLAG_TILE * TILE + 17;
         if (p.x + p.w >= poleX) startClear();
@@ -595,6 +688,39 @@
           if (e.hitWall) e.vx = -oldVx;
           else if (e.onGround && !groundAhead(e, Math.sign(e.vx))) e.vx = -e.vx;
         });
+      }
+      // ---------- Bolas de fogo da lava (fase 3) ----------
+      function updateFireballs(dt) {
+        fireballs.forEach(function (fb) {
+          if (Math.abs(fb.x - player.x) > 1100) return; // longe demais: fica esperando na lava
+          if (fb.wait > 0) {
+            fb.wait -= dt;
+            fb.y = LAVA_TOP - 8;
+            if (fb.wait <= 0) { fb.vy = fb.power ? -1030 : -880; sfx("fire"); }
+            return;
+          }
+          fb.vy += 2350 * dt; if (fb.vy > 1000) fb.vy = 1000;
+          fb.y += fb.vy * dt;
+          // Faíscas saindo da bola de fogo enquanto ela voa
+          if (Math.random() < dt * 22)
+            particles.push({ x: fb.x + 13 + (Math.random() - 0.5) * 10, y: fb.y + 20, vx: (Math.random() - 0.5) * 30, vy: 40, life: 0.28, max: 0.28, color: Math.random() < 0.5 ? "#ff7043" : "#ffd54f", size: 3, grav: 0, type: "dot" });
+          if (fb.vy > 0 && fb.y >= LAVA_TOP - 8) {
+            // Mergulhou de volta na lava: respingo e nova espera
+            fb.y = LAVA_TOP - 8; fb.vy = 0;
+            fb.wait = 0.8 + ((fb.ph * 37) % 1.3);
+            burst(fb.x + 13, LAVA_TOP + 4, "#ff9800", 3, 70);
+          }
+        });
+      }
+      function checkFireballTouch() {
+        if (state !== "playing") return;
+        var p = player;
+        for (var i = 0; i < fireballs.length; i++) {
+          var fb = fireballs[i];
+          if (fb.wait > 0) continue; // escondida dentro da lava
+          // Bola de fogo não pode ser pisada: qualquer toque machuca
+          if (overlap(p, { x: fb.x + 3, y: fb.y + 3, w: fb.w - 6, h: fb.h - 6 })) { hurtPlayer(); return; }
+        }
       }
       function checkEnemyTouch() {
         var p = player;
@@ -653,12 +779,15 @@
         var bonus = timeLeft * 10;
         addScore(bonus); sfx("win");
         player.vx = 0;
-        if (currentLevel === 1) unlocked = 2;
-        var extra = currentLevel === 1
-          ? "<br /><b>Você desbloqueou a Fase 2-1: a Caverna dos Cristais!</b>"
-          : "<br /><b>Você completou as duas fases do Mundo do Salto!</b>";
+        if (currentLevel === 1) unlocked = Math.max(unlocked, 2);
+        if (currentLevel === 2) unlocked = 3;
+        var extra = "";
+        if (currentLevel === 1) extra = "<br /><b>Você desbloqueou a Fase 2-1: a Caverna dos Cristais!</b>";
+        else if (currentLevel === 2) extra = "<br /><b>Você desbloqueou a Fase 3-1: o Reino da Lava!</b>";
+        else extra = "<br /><b>Você completou as três fases do Mundo do Salto!</b>";
         endText.innerHTML = "O Lino alcançou a bandeira!<br />Pontos: <b>" + score + "</b> (bônus de tempo: " + bonus + ")<br />Moedas: <b>" + coinCount + "</b> · Vidas restantes: <b>" + lives + "</b>" + extra;
-        btnNext.hidden = currentLevel !== 1;
+        btnNext.hidden = currentLevel >= 3;
+        btnNext.textContent = currentLevel === 1 ? "FASE 2-1 ▶" : "FASE 3-1 ▶";
         updateHUD(); updateLevelButtons();
       }
       function stepClear(dt) {
@@ -671,7 +800,7 @@
         if (p.vx > 0) p.dir = 1;
         collideMove(p, dt, null);
         if (Math.random() < dt * 6) burst(FLAG_TILE * TILE + 20 + (Math.random() - 0.5) * 130, 90 + Math.random() * 120, ["#ffd54f", "#66bb6a", "#42a5f5", "#ef5350"][Math.floor(Math.random() * 4)], 4, 130);
-        if (clearTimer > 1.9) { state = "won"; endTitle.textContent = currentLevel === 1 ? "🎉 Fase 1-1 completa!" : "🎉 Você zerou o Mundo do Salto!"; ovEnd.hidden = false; }
+        if (clearTimer > 1.9) { state = "won"; endTitle.textContent = currentLevel === 3 ? "🎉 Você zerou o Mundo do Salto!" : (currentLevel === 2 ? "🎉 Fase 2-1 completa!" : "🎉 Fase 1-1 completa!"); ovEnd.hidden = false; }
       }
       function stepDying(dt) {
         deathTimer += dt;
@@ -686,9 +815,14 @@
         updatePlayer(dt);
         if (state !== "playing") return;
         updateEnemies(dt);
+        updateFireballs(dt);
         updateItems(dt);
         checkCoins();
         checkEnemyTouch();
+        checkFireballTouch();
+        // Brasas subindo no ar quente do vulcão (fase 3)
+        if (currentLevel === 3 && Math.random() < dt * 9)
+          particles.push({ x: camX + Math.random() * VIEW_W, y: VIEW_H - 14, vx: (Math.random() - 0.5) * 16, vy: -34 - Math.random() * 46, life: 1.1, max: 1.1, color: Math.random() < 0.5 ? "#ff9800" : "#ffd54f", size: 2 + Math.random() * 2.5, grav: -24, type: "dot" });
         timeAcc += dt;
         while (timeAcc >= 1) {
           timeAcc -= 1; timeLeft--;
@@ -736,9 +870,46 @@
           ctx.beginPath(); ctx.moveTo(sxp, 78); ctx.lineTo(sxp + 15, 78 + len); ctx.lineTo(sxp + 30, 78); ctx.closePath(); ctx.fill();
         }
       }
+      function drawVolcanoBackground() {
+        var g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+        g.addColorStop(0, "#20060a"); g.addColorStop(0.55, "#5d130d"); g.addColorStop(0.85, "#a63d12"); g.addColorStop(1, "#ff8a3c");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+        // Vulcão ao fundo (parallax lento)
+        var vx = ((720 - camX * 0.07) % 1500 + 1500) % 1500 - 260;
+        ctx.fillStyle = "#33100c";
+        ctx.beginPath(); ctx.moveTo(vx - 300, GROUND_TOP * TILE + 4); ctx.lineTo(vx - 58, 150); ctx.lineTo(vx + 58, 150); ctx.lineTo(vx + 300, GROUND_TOP * TILE + 4); ctx.closePath(); ctx.fill();
+        // Cratera com lava e um fio escorrendo pela encosta
+        ctx.fillStyle = "#ff7043"; ctx.beginPath(); ctx.ellipse(vx, 150, 58, 12, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffd54f"; ctx.beginPath(); ctx.ellipse(vx, 150, 34, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(255,112,67,0.85)";
+        ctx.beginPath(); ctx.moveTo(vx - 10, 156); ctx.lineTo(vx + 2, 156); ctx.lineTo(vx + 16, 330); ctx.lineTo(vx - 2, 330); ctx.closePath(); ctx.fill();
+        // Fumaça subindo da cratera
+        ctx.fillStyle = "rgba(60,50,55,0.5)";
+        for (var s = 0; s < 5; s++) {
+          var sy2 = 118 - s * 26 - (nowT * 9 % 26);
+          ctx.beginPath(); ctx.ellipse(vx + s * 9 + Math.sin(nowT + s) * 6, sy2, 20 + s * 8, 11 + s * 3, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        // Colinas escuras queimadas
+        for (var h = 0; h < 16; h++) {
+          var hx = h * 560 + rnd(h * 11) * 120 - camX * 0.5;
+          hx = ((hx % 2600) + 2600) % 2600 - 500;
+          var hr = 110 + rnd(h * 5) * 80;
+          ctx.fillStyle = h % 2 ? "#3d1409" : "#2e0d06";
+          ctx.beginPath(); ctx.ellipse(hx, GROUND_TOP * TILE + 6, hr, hr * 0.5, 0, Math.PI, Math.PI * 2); ctx.fill();
+        }
+        // Brasas flutuando no ar
+        ctx.fillStyle = "rgba(255,183,77,0.9)";
+        for (var e2 = 0; e2 < 36; e2++) {
+          var ex = (e2 * 211 + rnd(e2 * 7) * 140 - camX * 0.6) % (VIEW_W + 80);
+          if (ex < 0) ex += VIEW_W + 80;
+          var ey = VIEW_H - ((nowT * (22 + rnd(e2 * 3) * 26) + e2 * 61) % (VIEW_H + 30)) + 10;
+          ctx.beginPath(); ctx.arc(ex - 40, ey, 1.6 + rnd(e2 * 11) * 1.8, 0, Math.PI * 2); ctx.fill();
+        }
+      }
       function drawBackground() {
         var midTile = Math.floor((camX + VIEW_W / 2) / TILE);
         if (CAVE && midTile >= CAVE.from && midTile <= CAVE.to) { drawCaveBackground(); return; }
+        if (THEME === "volcano") { drawVolcanoBackground(); return; }
         var g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
         if (THEME === "sunset") { g.addColorStop(0, "#e2703a"); g.addColorStop(0.55, "#f2a65a"); g.addColorStop(1, "#ffe3ae"); }
         else { g.addColorStop(0, "#4aa8ec"); g.addColorStop(0.7, "#8ecdf7"); g.addColorStop(1, "#c8ecff"); }
@@ -830,6 +1001,15 @@
           rect(sx, sy, TILE, TILE, "#4a4238");
           rect(sx + 5, sy + 18, 7, 5, "#38312a"); rect(sx + 24, sy + 27, 8, 5, "#38312a"); rect(sx + 14, sy + 33, 5, 4, "#38312a");
           if (!tileAt(tx, ty - 1)) { rect(sx, sy, TILE, 8, "#6b5f4c"); rect(sx, sy, TILE, 3, "#8a7c64"); }
+        } else if (t === "ashground") {
+          // Chão de cinzas do vulcão, com rachaduras brilhando em brasa
+          rect(sx, sy, TILE, TILE, "#4a3428");
+          rect(sx + 5, sy + 18, 7, 5, "#38261c"); rect(sx + 24, sy + 27, 8, 5, "#38261c"); rect(sx + 14, sy + 33, 5, 4, "#38261c");
+          if (!tileAt(tx, ty - 1)) {
+            rect(sx, sy, TILE, 11, "#5d2013");
+            rect(sx, sy, TILE, 4, "#8a3418");
+            rect(sx + 6, sy + 6, 9, 3, "#ff7043"); rect(sx + 25, sy + 7, 8, 3, "#ff9800");
+          }
         } else if (t === "pipeTL" || t === "pipeTR" || t === "pipeL" || t === "pipeR") {
           var top = (t === "pipeTL" || t === "pipeTR"), left = (t === "pipeTL" || t === "pipeL");
           var ex = top ? 3 : 0;
@@ -861,7 +1041,7 @@
         ctx.fillStyle = "#ffd54f"; ctx.beginPath(); ctx.arc(poleX, top - 6, 8, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#f9a825"; ctx.beginPath(); ctx.arc(poleX, top - 6, 5, 0, Math.PI * 2); ctx.fill();
         var fy = top + 14 + flagAnim * (bottom - top - 66);
-        ctx.fillStyle = currentLevel === 2 ? "#7b1fa2" : "#2e7d32";
+        ctx.fillStyle = currentLevel === 3 ? "#d84315" : (currentLevel === 2 ? "#7b1fa2" : "#2e7d32");
         ctx.beginPath(); ctx.moveTo(poleX - 4, fy); ctx.lineTo(poleX - 46, fy + 15); ctx.lineTo(poleX - 4, fy + 30); ctx.closePath(); ctx.fill();
         ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(poleX - 18, fy + 15, 6, 0, Math.PI * 2); ctx.fill();
         // Marco do meio do caminho (checkpoint)
@@ -1029,6 +1209,55 @@
         rect(x - 1.5, y - 16, 3, 7, "#6d4c41");
         ctx.fillStyle = "#43a047"; ctx.beginPath(); ctx.ellipse(x + 7, y - 13, 7, 3.6, 0.5, 0, Math.PI * 2); ctx.fill();
       }
+      function drawLava() {
+        if (!lavas.length) return;
+        for (var i = 0; i < lavas.length; i++) {
+          var seg = lavas[i];
+          var x0 = seg.x0 * TILE - camX, x1 = (seg.x1 + 1) * TILE - camX;
+          if (x1 < -30 || x0 > VIEW_W + 30) continue;
+          var g = ctx.createLinearGradient(0, LAVA_TOP, 0, VIEW_H);
+          g.addColorStop(0, "#ff7043"); g.addColorStop(0.3, "#f4511e"); g.addColorStop(1, "#b71c1c");
+          ctx.fillStyle = g; ctx.fillRect(x0, LAVA_TOP, x1 - x0, VIEW_H - LAVA_TOP);
+          // Superfície ondulada e brilhante
+          ctx.fillStyle = "#ffab40";
+          ctx.beginPath(); ctx.moveTo(x0, LAVA_TOP + 9);
+          for (var wx = x0; wx <= x1; wx += 12) ctx.lineTo(wx, LAVA_TOP + 4 + Math.sin(nowT * 3.2 + (wx + camX) * 0.045) * 3);
+          ctx.lineTo(x1, LAVA_TOP + 9); ctx.closePath(); ctx.fill();
+          // Bolhas borbulhando na lava
+          var nb = (seg.x1 - seg.x0 + 1) * 2;
+          for (var b = 0; b < nb; b++) {
+            var bx = x0 + rnd(seg.x0 * 91 + b * 17) * (x1 - x0);
+            var by = LAVA_TOP + 18 + rnd(seg.x0 * 57 + b * 29) * 44;
+            var br = 2 + rnd(b * 13 + seg.x0) * 3.5 + Math.sin(nowT * 4 + b) * 0.8;
+            ctx.fillStyle = "rgba(255,213,79,0.75)";
+            ctx.beginPath(); ctx.arc(bx, by, Math.max(1.2, br), 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+      function drawFireball(fb) {
+        var cx = fb.x + fb.w / 2 - camX, cy = fb.y + fb.h / 2;
+        if (cx < -50 || cx > VIEW_W + 50) return;
+        if (fb.wait > 0) {
+          // Um brilho na superfície avisa que a bola de fogo está vindo
+          if (fb.wait < 0.35) {
+            ctx.globalAlpha = 0.5 + 0.5 * Math.sin(nowT * 26);
+            ctx.fillStyle = "#ffca28";
+            ctx.beginPath(); ctx.ellipse(cx, LAVA_TOP + 3, 12, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+          return;
+        }
+        var flick = Math.sin(nowT * 34 + fb.ph) * 1.6;
+        // Chama atrás da bola, do lado oposto ao movimento
+        ctx.fillStyle = "rgba(255,87,34,0.75)";
+        ctx.beginPath(); ctx.ellipse(cx, cy + (fb.vy < 0 ? 13 : -13), 8, 12, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ff5722"; ctx.beginPath(); ctx.arc(cx, cy, 13 + flick * 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ff9800"; ctx.beginPath(); ctx.arc(cx, cy, 9.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff59d"; ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, Math.PI * 2); ctx.fill();
+        // Olhinhos bravos
+        ctx.fillStyle = "#263238";
+        ctx.beginPath(); ctx.arc(cx - 3.4, cy - 1, 1.7, 0, Math.PI * 2); ctx.arc(cx + 3.4, cy - 1, 1.7, 0, Math.PI * 2); ctx.fill();
+      }
       function draw() {
         ctx.save();
         if (shake > 0) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4);
@@ -1042,6 +1271,8 @@
             var t = tileAt(tx, ty);
             if (t) drawTile(tx, ty, t);
           }
+        drawLava();
+        fireballs.forEach(drawFireball);
         coins.forEach(function (c) { if (!c.taken && c.x - camX > -30 && c.x - camX < VIEW_W + 30) drawCoinShape(c.x - camX, c.y + Math.sin(nowT * 2.4 + c.ph) * 2, 11, nowT * 4 + c.ph); });
         items.forEach(drawItem);
         enemies.forEach(drawEnemy);
@@ -1074,7 +1305,7 @@
       // ---------- HUD e fluxo ----------
       var hudLevel = document.getElementById("hudLevel");
       function updateHUD() {
-        hudLevel.textContent = LEVEL_NAME + (currentLevel === 2 ? " · CAVERNA DOS CRISTAIS" : " · VALE VERDE");
+        hudLevel.textContent = LEVEL_NAME + (currentLevel === 3 ? " · REINO DA LAVA" : (currentLevel === 2 ? " · CAVERNA DOS CRISTAIS" : " · VALE VERDE"));
         hudCoins.textContent = coinCount;
         hudScore.textContent = score;
         hudLives.textContent = lives;
@@ -1083,11 +1314,15 @@
       var btnNext = document.getElementById("btnNext");
       var btnLvl1 = document.getElementById("btnLvl1");
       var btnLvl2 = document.getElementById("btnLvl2");
+      var btnLvl3 = document.getElementById("btnLvl3");
       function updateLevelButtons() {
         btnLvl1.classList.toggle("selected", selectedLevel === 1);
         btnLvl2.classList.toggle("selected", selectedLevel === 2);
+        btnLvl3.classList.toggle("selected", selectedLevel === 3);
         btnLvl2.disabled = unlocked < 2;
         btnLvl2.querySelector("small").textContent = unlocked < 2 ? "Caverna dos Cristais — bloqueada" : "Caverna dos Cristais";
+        btnLvl3.disabled = unlocked < 3;
+        btnLvl3.querySelector("small").textContent = unlocked < 3 ? "Reino da Lava — bloqueada" : "Reino da Lava";
       }
       function startGame(level, keep) {
         audio();
@@ -1104,9 +1339,10 @@
       }
       document.getElementById("btnStart").addEventListener("click", function () { startGame(selectedLevel); });
       document.getElementById("btnAgain").addEventListener("click", function () { startGame(currentLevel); });
-      btnNext.addEventListener("click", function () { startGame(2, true); });
+      btnNext.addEventListener("click", function () { startGame(currentLevel + 1, true); });
       btnLvl1.addEventListener("click", function () { selectedLevel = 1; updateLevelButtons(); });
       btnLvl2.addEventListener("click", function () { if (unlocked >= 2) { selectedLevel = 2; updateLevelButtons(); } });
+      btnLvl3.addEventListener("click", function () { if (unlocked >= 3) { selectedLevel = 3; updateLevelButtons(); } });
 
       // ---------- Entrada: teclado ----------
       function pressJump() { keys.jump = true; if (player) player.jbuf = 0.12; }
