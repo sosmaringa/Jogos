@@ -111,6 +111,14 @@
       .lvl-btn small { display: block; font-weight: 600; font-size: 12px; opacity: 0.85; }
       .lvl-btn.selected { background: var(--btn-bg); color: var(--btn-ink); box-shadow: 0 4px 0 var(--btn-edge); }
       .lvl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .test-badge {
+        display: inline-block; margin: 8px auto 2px; padding: 7px 18px;
+        background: #d84315; color: #fff; border: 3px solid #7f1d1d; border-radius: 999px;
+        font-weight: 900; letter-spacing: 0.14em; font-size: 15px; line-height: 1;
+        box-shadow: 0 4px 0 #7f1d1d; text-transform: uppercase;
+      }
+      .test-badge[hidden] { display: none; }
+      .test-note { font-size: 13px !important; opacity: 0.9; margin-top: 2px !important; }
       .touch {
         display: none; margin-top: 10px;
         justify-content: space-between; align-items: center; gap: 10px;
@@ -151,6 +159,8 @@
         <div class="overlay" id="ovStart">
           <div class="card">
             <h1>MUNDO DO SALTO</h1>
+            <div class="test-badge" id="testBadge" hidden>MODO TESTE</div>
+            <p class="test-note" id="testNote" hidden>Todas as fases estão desbloqueadas para teste — sem precisar vencer as anteriores.</p>
             <p><b>Lino</b>, o pequeno explorador de cabelo laranja, precisa atravessar o Vale Verde,
                pegar moedas, pular nos Gosmas e alcançar a bandeira no fim da fase!</p>
             <p>Pule nos blocos <b>?</b> por baixo para ganhar moedas e a <b>Super Maçã</b>, que deixa o Lino grandão
@@ -218,6 +228,10 @@
       var hudTime  = document.getElementById("hudTime");
       var ovStart  = document.getElementById("ovStart");
       var ovEnd    = document.getElementById("ovEnd");
+      // Modo de teste do desenvolvedor: ?teste=true libera todas as fases
+      var TEST_MODE = false;
+      try { TEST_MODE = new URLSearchParams(window.location.search).get("teste") === "true"; } catch (e) { TEST_MODE = false; }
+      if (!TEST_MODE) { try { if (window.parent && window.parent !== window) TEST_MODE = new URLSearchParams(window.parent.location.search).get("teste") === "true"; } catch (e2) { /* iframe de outra origem: mantém o valor da própria URL */ } }
       var endTitle = document.getElementById("endTitle");
       var endText  = document.getElementById("endText");
 
@@ -310,7 +324,7 @@
       var FLAG_TILE = 152;
       var CHECK_TILE = 80, FORT_TILE = 160, TIME_START = 300, THEME = "day", CAVE = null;
       var LEVEL_NAME = "FASE 1-1";
-      var currentLevel = 1, selectedLevel = 1, unlocked = 1;
+      var currentLevel = 1, selectedLevel = 1, unlocked = TEST_MODE ? 3 : 1;
       function buildLevel1() {
         LEVEL_TILES = 172; FLAG_TILE = 152; CHECK_TILE = 80; FORT_TILE = 160; TIME_START = 300;
         THEME = "day"; CAVE = null; LEVEL_NAME = "FASE 1-1";
@@ -1316,6 +1330,7 @@
       var btnLvl2 = document.getElementById("btnLvl2");
       var btnLvl3 = document.getElementById("btnLvl3");
       function updateLevelButtons() {
+        if (TEST_MODE) unlocked = 3;
         btnLvl1.classList.toggle("selected", selectedLevel === 1);
         btnLvl2.classList.toggle("selected", selectedLevel === 2);
         btnLvl3.classList.toggle("selected", selectedLevel === 3);
@@ -1378,6 +1393,12 @@
       bindHold("btnJump", pressJump, function () { keys.jump = false; });
 
       // ---------- Loop principal ----------
+      if (TEST_MODE) {
+        var testBadgeEl = document.getElementById("testBadge");
+        var testNoteEl = document.getElementById("testNote");
+        if (testBadgeEl) testBadgeEl.hidden = false;
+        if (testNoteEl) testNoteEl.hidden = false;
+      }
       buildLevel(1);
       player = newPlayer(2 * TILE);
       updateHUD(); updateLevelButtons();
