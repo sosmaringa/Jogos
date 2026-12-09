@@ -164,8 +164,13 @@
         min-height: 108px;
         display: flex; align-items: center; justify-content: center;
         padding: 10px 6px;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
       }
-      .slot.used { opacity: .35; }
+      .slot:active { cursor: grabbing; }
+      .slot.used { opacity: .35; cursor: default; }
       .slot.no-fit .piece { filter: grayscale(.85); opacity: .55; }
       .piece {
         display: grid; gap: 3px;
@@ -256,7 +261,7 @@
         <div class="slot" data-slot="2"></div>
       </div>
 
-      <p class="hint">Arraste uma peça para o tabuleiro. Complete uma linha ou coluna inteira para explodir os blocos e ganhar pontos. Quanto mais linhas de uma vez, maior o bônus!</p>
+      <p class="hint">Toque em qualquer lugar do quadrado de uma peça e arraste até o tabuleiro. Complete uma linha ou coluna inteira para explodir os blocos e ganhar pontos. Quanto mais linhas de uma vez, maior o bônus!</p>
     </div>
 
     <div id="drag-layer"></div>
@@ -460,6 +465,7 @@
         for (var s = 0; s < 3; s++) {
           var slot = slots[s];
           slot.innerHTML = "";
+          slot.onpointerdown = null;
           slot.classList.remove("used", "no-fit");
           var piece = tray[s];
           if (!piece) { slot.classList.add("used"); continue; }
@@ -467,7 +473,7 @@
           el.dataset.slot = s;
           slot.appendChild(el);
           if (!fitsAnywhere(piece)) slot.classList.add("no-fit");
-          attachDrag(el, s);
+          attachDrag(slot, el, s);
         }
       }
       function updateScore() {
@@ -640,8 +646,10 @@
         drag.el.style.left = (clientX - drag.grabDX) + "px";
         drag.el.style.top = (clientY - drag.grabDY - drag.lift) + "px";
       }
-      function attachDrag(pieceEl, slotIdx) {
-        pieceEl.addEventListener("pointerdown", function (ev) {
+      function attachDrag(slotEl, pieceEl, slotIdx) {
+        /* The whole tray square is the grab area: pressing anywhere in the
+           slot — on the piece or on the empty space around it — starts the drag. */
+        slotEl.onpointerdown = function (ev) {
           if (gameOver) return;
           var piece = tray[slotIdx];
           if (!piece) return;
@@ -654,10 +662,18 @@
           el.style.gap = m.gap + "px";
           dragLayer.appendChild(el);
           var rect = pieceEl.getBoundingClientRect();
-          /* grab offset: where inside the tray piece the finger landed, scaled to board size */
-          var trayCell = rect.width / piece.cols;
-          var grabDX = (ev.clientX - rect.left) / trayCell * cellSize;
-          var grabDY = (ev.clientY - rect.top) / trayCell * cellSize;
+          var dragW = piece.cols * cellSize + (piece.cols - 1) * m.gap;
+          var dragH = piece.rows * cellSize + (piece.rows - 1) * m.gap;
+          /* Grab offset: if the press landed on the piece, keep the exact point
+             that was touched (scaled to board size); if it landed on the empty
+             part of the slot, hold the piece by its centre on that axis so it
+             follows the finger naturally. */
+          var grabDX = (ev.clientX >= rect.left && ev.clientX <= rect.right)
+            ? (ev.clientX - rect.left) / rect.width * dragW
+            : dragW / 2;
+          var grabDY = (ev.clientY >= rect.top && ev.clientY <= rect.bottom)
+            ? (ev.clientY - rect.top) / rect.height * dragH
+            : dragH / 2;
           drag = {
             piece: piece, slot: slotIdx, el: el,
             grabDX: grabDX, grabDY: grabDY,
@@ -694,7 +710,7 @@
           document.addEventListener("pointermove", onMove);
           document.addEventListener("pointerup", onUp);
           document.addEventListener("pointercancel", onUp);
-        });
+        };
       }
 
       /* ================= Game flow ================= */
