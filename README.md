@@ -10,5 +10,6 @@ Jogos em HTML para jogar no celular ou no computador, sem instalar nada.
 - **Come-Come** — estilo Pac-Man: coma todas as bolinhas do labirinto, fuja dos 4 fantasmas, coma a cereja e use o botão Pausar para descansar. [`come-come/come-come.html`](come-come/come-come.html)
 - **Explosão de Blocos** — estilo Block Blast: arraste as peças coloridas para o tabuleiro 8x8 e complete linhas e colunas para explodir e pontuar. [`explosao-de-blocos/explosao-de-blocos.html`](explosao-de-blocos/explosao-de-blocos.html)
 - **Corrida Turbo 3000** — corrida pseudo-3D no estilo Top Gear 3000 do Super Nintendo: Circuito Aurora, 3 voltas, 12 carros no grid e nitro. [`corrida-turbo-3000/corrida-turbo-3000.html`](corrida-turbo-3000/corrida-turbo-3000.html)
+- **Bombardeiro** — estilo Bomberman do Super Nintendo: Arena de Tijolos, plante bombas, quebre tijolos, pegue itens de poder e derrote os 3 robôs adversários. [`bombardeiro/bombardeiro.html`](bombardeiro/bombardeiro.html)
 
 Para jogar online, acesse a página do GitHub Pages deste repositório.
