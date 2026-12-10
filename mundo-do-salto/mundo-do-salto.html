@@ -191,10 +191,14 @@
             <p>Terminando a Fase 2-1, você libera a <b>Fase 3-1 — Reino da Lava</b>: um vulcão com vários
                <b>trechos de lava</b> no chão — cair nela tira uma vida! — e <b>bolas de fogo</b> que pulam
                da lava: nelas não dá para pisar, então desvie ou pule por cima.</p>
+            <p>Terminando a Fase 3-1, você libera a <b>Fase 4-1 — Reino do Gelo</b>: neve, <b>gelo
+               escorregadio</b> e as novas <b>Tartarugas</b> — pule nelas para virar casco, e o casco
+               desliza pelo gelo derrubando os outros inimigos!</p>
             <div class="level-select" role="group" aria-label="Escolha a fase">
               <button class="lvl-btn selected" id="btnLvl1" type="button">FASE 1-1<small>Vale Verde</small></button>
               <button class="lvl-btn" id="btnLvl2" type="button" disabled>FASE 2-1<small>Caverna dos Cristais — bloqueada</small></button>
               <button class="lvl-btn" id="btnLvl3" type="button" disabled>FASE 3-1<small>Reino da Lava — bloqueada</small></button>
+              <button class="lvl-btn" id="btnLvl4" type="button" disabled>FASE 4-1<small>Reino do Gelo — bloqueada</small></button>
             </div>
             <button class="big-btn" id="btnStart" type="button">▶ JOGAR</button>
             <button class="big-btn multi" id="btnMulti" type="button">2 JOGADORES — MULTIPLAYER</button>
@@ -227,6 +231,7 @@
               <button class="lvl-btn selected" id="mpLvl1" type="button">FASE 1-1<small>Vale Verde</small></button>
               <button class="lvl-btn" id="mpLvl2" type="button" disabled>FASE 2-1<small>Caverna dos Cristais — bloqueada</small></button>
               <button class="lvl-btn" id="mpLvl3" type="button" disabled>FASE 3-1<small>Reino da Lava — bloqueada</small></button>
+              <button class="lvl-btn" id="mpLvl4" type="button" disabled>FASE 4-1<small>Reino do Gelo — bloqueada</small></button>
             </div>
             <div class="mp-box">
               <h3>Jogador 1 — criar a sala (aparelho do Lino)</h3>
@@ -268,7 +273,9 @@
          Na Fase 2-1, cuidado redobrado: nos <b>Espinhudos</b> não se pode pular (os espinhos machucam!)
          e os <b>Zumbidores</b> voam pela caverna. Na <b>Fase 3-1</b>, o chão tem trechos de <b>lava</b>:
          cair nela tira uma vida, e as <b>bolas de fogo</b> que pulam da lava não podem ser pisadas —
-         desvie ou pule por cima delas! Boa sorte, explorador!</p>
+         desvie ou pule por cima delas! Na <b>Fase 4-1</b>, o chão de <b>gelo escorrega</b> — ande com
+         cuidado! Pule nas <b>Tartarugas</b> para virar casco: o casco desliza e derruba os outros
+         inimigos, mas cuidado para ele não voltar em você! Boa sorte, explorador!</p>
     </div>
 
     <script>
@@ -375,6 +382,7 @@
       function addEnemy(tx) { enemies.push({ type: "gosma", x: tx * TILE + 6, y: (GROUND_TOP - 1) * TILE + 6, w: 30, h: 28, vx: -42, vy: 0, alive: true, squash: 0, anim: Math.random() * 6 }); }
       function addSpiky(tx) { enemies.push({ type: "espinho", x: tx * TILE + 4, y: (GROUND_TOP - 1) * TILE + 12, w: 32, h: 24, vx: -58, vy: 0, alive: true, squash: 0, anim: Math.random() * 6 }); }
       function addFlyer(tx, ty) { enemies.push({ type: "voador", x: tx * TILE + 4, y: ty * TILE, baseY: ty * TILE, homeX: tx * TILE + 4, w: 32, h: 24, vx: -72, vy: 0, alive: true, squash: 0, anim: Math.random() * 6, ph: Math.random() * 6 }); }
+      function addTurtle(tx) { enemies.push({ type: "tartaruga", x: tx * TILE + 4, y: (GROUND_TOP - 1) * TILE + 12, w: 32, h: 26, vx: -32, vy: 0, alive: true, squash: 0, anim: Math.random() * 6, shell: false }); }
       function addFireball(tx, power) {
         // Bola de fogo da lava: espera escondida, pula bem alto e cai de volta na lava
         fireballs.push({ x: tx * TILE + 7, y: LAVA_TOP - 8, w: 26, h: 26, vy: 0,
@@ -384,7 +392,7 @@
       var FLAG_TILE = 152;
       var CHECK_TILE = 80, FORT_TILE = 160, TIME_START = 300, THEME = "day", CAVE = null;
       var LEVEL_NAME = "FASE 1-1";
-      var currentLevel = 1, selectedLevel = 1, unlocked = TEST_MODE ? 3 : 1;
+      var currentLevel = 1, selectedLevel = 1, unlocked = TEST_MODE ? 4 : 1;
       function buildLevel1() {
         LEVEL_TILES = 172; FLAG_TILE = 152; CHECK_TILE = 80; FORT_TILE = 160; TIME_START = 300;
         THEME = "day"; CAVE = null; LEVEL_NAME = "FASE 1-1";
@@ -566,7 +574,72 @@
         addFireball(176, 1); addFireball(179, 0); addFireball(181, 1);
         addFireball(199, 0); addFireball(203, 1);
       }
-      function buildLevel(n) { if (n === 3) buildLevel3(); else if (n === 2) buildLevel2(); else buildLevel1(); }
+      // ---------- Fase 4-1: Reino do Gelo (neve, gelo escorregadio e tartarugas) ----------
+      function buildLevel4() {
+        LEVEL_TILES = 240; FLAG_TILE = 224; CHECK_TILE = 115; FORT_TILE = 232; TIME_START = 400;
+        THEME = "ice"; CAVE = null; LEVEL_NAME = "FASE 4-1";
+        grid = new Map(); coins = []; enemies = []; particles = []; popups = []; items = []; bounce = new Map();
+        lavas = []; fireballs = [];
+        // Seis buracos no gelo
+        var pits = [[40,41],[62,64],[95,97],[128,130],[158,160],[185,187]];
+        function inPit(x) { for (var i = 0; i < pits.length; i++) if (x >= pits[i][0] && x <= pits[i][1]) return true; return false; }
+        for (var x = 0; x < LEVEL_TILES; x++) {
+          if (!inPit(x)) { setT(x, 11, "iceground"); setT(x, 12, "ice"); }
+        }
+        // Plataformas de gelo sobre os buracos
+        [[40,8],[63,8],[96,7],[129,8],[159,7],[186,8]].forEach(function (pl) { setT(pl[0], pl[1], "ice"); });
+        // --- Trecho A: entrada do reino ---
+        setT(8, 7, "question"); setT(9, 7, "brick"); setT(10, 7, "power"); setT(11, 7, "brick"); setT(12, 7, "question");
+        setT(10, 3, "question");
+        pipe(19, 2); pipe(28, 3);
+        addCoin(4, 9); addCoin(5, 8); addCoin(6, 9);
+        coinRow(20, 22, 8); coinRow(30, 32, 7);
+        coinRow(40, 41, 6);
+        // --- Trecho B: pirâmide de gelo ---
+        setT(36, 7, "question"); setT(38, 7, "power");
+        setT(48, 7, "brick"); setT(49, 7, "question"); setT(50, 7, "brick");
+        coinRow(44, 46, 8); coinRow(52, 54, 8);
+        coinRow(62, 64, 6);
+        column(56, 1); column(57, 2); column(58, 3); column(59, 3); column(60, 2); column(61, 1);
+        addCoin(58, 6); addCoin(59, 6);
+        // --- Trecho C ---
+        setT(68, 7, "question"); setT(72, 7, "question"); setT(76, 7, "power");
+        coinRow(78, 81, 8); coinRow(84, 86, 7);
+        coinRow(95, 97, 5);
+        pipe(88, 2);
+        // --- Trecho D (marco do meio do caminho no bloco 115) ---
+        setT(92, 7, "brick"); setT(93, 7, "question"); setT(94, 7, "brick");
+        pipe(100, 3);
+        setT(106, 7, "question");
+        coinRow(107, 109, 8); coinRow(111, 113, 6);
+        coinRow(115, 117, 8);
+        // --- Trecho E ---
+        setT(122, 7, "question"); setT(126, 7, "power");
+        setT(132, 7, "brick"); setT(133, 7, "question");
+        coinRow(136, 139, 8); coinRow(128, 130, 5);
+        pipe(142, 2);
+        // --- Trecho F: segunda pirâmide ---
+        setT(148, 7, "question"); setT(152, 7, "question");
+        column(155, 1); column(156, 2); column(157, 3); column(158, 3); column(159, 2); column(160, 1);
+        addCoin(157, 6); addCoin(158, 6);
+        coinRow(158, 160, 5);
+        pipe(166, 3);
+        // --- Trecho G ---
+        setT(172, 7, "power"); setT(176, 7, "question");
+        coinRow(178, 181, 8); coinRow(185, 187, 5);
+        setT(192, 7, "brick"); setT(193, 7, "question"); setT(194, 7, "brick");
+        coinRow(196, 198, 8);
+        // --- Reta final ---
+        coinRow(209, 211, 4);
+        stairsUp(207, 8);
+        setT(FLAG_TILE, 10, "hard"); // base da bandeira da fase 4
+        // Inimigos: Tartarugas são o destaque; Gosmas, Espinhudos e Zumbidores completam
+        [15, 22, 33, 45, 58, 72, 84, 100, 112, 124, 140, 152, 166, 180, 196, 210].forEach(addTurtle);
+        [26, 66, 90, 120, 145, 190, 205].forEach(addEnemy);
+        addSpiky(38); addSpiky(78); addSpiky(108); addSpiky(134); addSpiky(162); addSpiky(198);
+        addFlyer(88, 5); addFlyer(150, 5); addFlyer(214, 6);
+      }
+      function buildLevel(n) { if (n === 4) buildLevel4(); else if (n === 3) buildLevel3(); else if (n === 2) buildLevel2(); else buildLevel1(); }
 
       // ---------- Física e colisão ----------
       function collideMove(e, dt, opts) {
@@ -602,6 +675,11 @@
       function groundAhead(e, dirSign) {
         var frontX = dirSign > 0 ? e.x + e.w + 2 : e.x - 2;
         return isSolid(Math.floor(frontX / TILE), Math.floor((e.y + e.h + 6) / TILE));
+      }
+      function onIce(p) {
+        // Verdadeiro quando o personagem está sobre gelo (chão ou plataforma de gelo)
+        var t = tileAt(Math.floor((p.x + p.w / 2) / TILE), Math.floor((p.y + p.h + 2) / TILE));
+        return t === "iceground" || t === "ice";
       }
       function overlap(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
       function addPopup(x, y, text) { popups.push({ x: x, y: y, text: text, life: 0.9 }); }
@@ -658,11 +736,14 @@
         var p = player;
         p.anim += dt;
         if (p.inv > 0) p.inv -= dt;
-        var SPEED = 268, ACCEL = p.onGround ? 2800 : 1900, target = 0;
+        // Gelo escorrega: no gelo o Lino acelera devagar e demora para parar
+        var icy = onIce(p) && p.onGround;
+        var SPEED = 268, ACCEL = icy ? 850 : (p.onGround ? 2800 : 1900), target = 0;
         if (keys.left) { target = -SPEED; p.dir = -1; }
         if (keys.right) { target = SPEED; p.dir = 1; }
-        if (p.vx < target) p.vx = Math.min(target, p.vx + ACCEL * dt);
-        else if (p.vx > target) p.vx = Math.max(target, p.vx - ACCEL * dt);
+        var dec = (icy && target === 0) ? 320 : ACCEL;
+        if (p.vx < target) p.vx = Math.min(target, p.vx + (target === 0 ? dec : ACCEL) * dt);
+        else if (p.vx > target) p.vx = Math.max(target, p.vx - (target === 0 ? dec : ACCEL) * dt);
         p.vy += 2300 * dt; if (p.vy > 950) p.vy = 950;
         if (p.onGround) { p.coyote = 0.09; p.jumps = 0; }
         else {
@@ -745,6 +826,13 @@
       }
 
       // ---------- Inimigos, moedas e itens ----------
+      // Casco deslizando acerta os outros inimigos no caminho
+      function shellHits(sh) {
+        enemies.forEach(function (o) {
+          if (o === sh || !o.alive || (o.type === "tartaruga" && o.shell)) return;
+          if (overlap(sh, o)) { killEnemy(o); addScore(100); addPopup(o.x + 2, o.y - 8, "100"); sfx("stomp"); burst(o.x + 15, o.y + 8, "#b39ddb", 6, 120); }
+        });
+      }
       function killEnemy(e) { e.alive = false; e.squash = 0.4; }
       function updateEnemies(dt) {
         enemies.forEach(function (e) {
@@ -762,8 +850,16 @@
           e.vy += 2300 * dt; if (e.vy > 950) e.vy = 950;
           var oldVx = e.vx;
           collideMove(e, dt, null);
-          if (e.hitWall) e.vx = -oldVx;
-          else if (e.onGround && !groundAhead(e, Math.sign(e.vx))) e.vx = -e.vx;
+          if (e.type === "tartaruga" && e.shell) {
+            // Casco deslizando: mantém a velocidade, vira na parede e cai nas beiradas
+            if (e.hitWall) e.vx = -oldVx;
+            if (e.vx !== 0 && Math.abs(e.vx) < 200) e.vx = Math.sign(e.vx) * 260;
+            if (e.y > VIEW_H + 100) { e.alive = false; e.squash = 0; }
+            else shellHits(e);
+          } else {
+            if (e.hitWall) e.vx = -oldVx;
+            else if (e.onGround && !groundAhead(e, Math.sign(e.vx))) e.vx = -e.vx;
+          }
         });
       }
       // ---------- Bolas de fogo da lava (fase 3) ----------
@@ -806,7 +902,28 @@
           if (Math.abs(e.x - p.x) > 900) return;
           if (overlap(p, e)) {
             var stomp = p.vy > 60 && (p.y + p.h) - e.y < 22;
-            if (stomp && e.type === "espinho") {
+            if (e.type === "tartaruga") {
+              if (stomp) {
+                if (e.shell) {
+                  // Pular no casco em movimento para ele; parado, chuta para longe
+                  e.vx = (e.vx !== 0) ? 0 : ((p.x + p.w / 2 < e.x + e.w / 2) ? 260 : -260);
+                  sfx("kick");
+                } else {
+                  // Pular na tartaruga vira casco
+                  e.shell = true; e.vx = 0; e.y += e.h - 18; e.h = 18;
+                  sfx("stomp");
+                  burst(e.x + 15, e.y + 8, "#66bb6a", 6, 120);
+                }
+                addScore(100); addPopup(e.x + 2, e.y - 8, "100");
+                p.vy = keys.jump ? -650 : -440; p.y = e.y - p.h - 1; p.jumps = 1; p.djTime = 0;
+              } else if (e.shell && e.vx !== 0) {
+                // Casco em movimento machuca quem encostar
+                hurtPlayer();
+              } else if (e.shell) {
+                // Encostar no casco parado chuta ele para longe
+                e.vx = (p.x + p.w / 2 < e.x + e.w / 2) ? 260 : -260; sfx("kick");
+              } else hurtPlayer();
+            } else if (stomp && e.type === "espinho") {
               // Espinhudo não pode ser pisado: os espinhos machucam!
               hurtPlayer();
             } else if (stomp) {
@@ -863,13 +980,15 @@
         player.vx = 0; if (player2) player2.vx = 0;
         if (currentLevel === 1) unlocked = Math.max(unlocked, 2);
         if (currentLevel === 2) unlocked = 3;
+        if (currentLevel === 3) unlocked = 4;
         var extra = "";
         if (currentLevel === 1) extra = "<br /><b>Você desbloqueou a Fase 2-1: a Caverna dos Cristais!</b>";
         else if (currentLevel === 2) extra = "<br /><b>Você desbloqueou a Fase 3-1: o Reino da Lava!</b>";
-        else extra = "<br /><b>Você completou as três fases do Mundo do Salto!</b>";
+        else if (currentLevel === 3) extra = "<br /><b>Você desbloqueou a Fase 4-1: o Reino do Gelo!</b>";
+        else extra = "<br /><b>Você completou as quatro fases do Mundo do Salto!</b>";
         endText.innerHTML = "O Lino alcançou a bandeira!<br />Pontos: <b>" + score + "</b> (bônus de tempo: " + bonus + ")<br />Moedas: <b>" + coinCount + "</b> · Vidas restantes: <b>" + lives + "</b>" + extra;
-        btnNext.hidden = currentLevel >= 3;
-        btnNext.textContent = currentLevel === 1 ? "FASE 2-1 ▶" : "FASE 3-1 ▶";
+        btnNext.hidden = currentLevel >= 4;
+        btnNext.textContent = currentLevel === 1 ? "FASE 2-1 ▶" : (currentLevel === 2 ? "FASE 3-1 ▶" : "FASE 4-1 ▶");
         updateHUD(); updateLevelButtons();
       }
       function stepClear(dt) {
@@ -883,7 +1002,7 @@
         if (p.vx > 0) p.dir = 1;
         collideMove(p, dt, null);
         if (Math.random() < dt * 6) burst(FLAG_TILE * TILE + 20 + (Math.random() - 0.5) * 130, 90 + Math.random() * 120, ["#ffd54f", "#66bb6a", "#42a5f5", "#ef5350"][Math.floor(Math.random() * 4)], 4, 130);
-        if (clearTimer > 1.9) { state = "won"; endTitle.textContent = currentLevel === 3 ? "🎉 Você zerou o Mundo do Salto!" : (currentLevel === 2 ? "🎉 Fase 2-1 completa!" : "🎉 Fase 1-1 completa!"); ovEnd.hidden = false; }
+        if (clearTimer > 1.9) { state = "won"; endTitle.textContent = currentLevel === 4 ? "🎉 Você zerou o Mundo do Salto!" : (currentLevel === 3 ? "🎉 Fase 3-1 completa!" : (currentLevel === 2 ? "🎉 Fase 2-1 completa!" : "🎉 Fase 1-1 completa!")); ovEnd.hidden = false; }
       }
       function stepDying(dt) {
         deathTimer += dt;
@@ -906,6 +1025,9 @@
         // Brasas subindo no ar quente do vulcão (fase 3)
         if (currentLevel === 3 && Math.random() < dt * 9)
           particles.push({ x: camX + Math.random() * VIEW_W, y: VIEW_H - 14, vx: (Math.random() - 0.5) * 16, vy: -34 - Math.random() * 46, life: 1.1, max: 1.1, color: Math.random() < 0.5 ? "#ff9800" : "#ffd54f", size: 2 + Math.random() * 2.5, grav: -24, type: "dot" });
+        // Flocos de neve caindo no Reino do Gelo (fase 4)
+        if (currentLevel === 4 && Math.random() < dt * 26)
+          particles.push({ x: camX + Math.random() * VIEW_W, y: -8, vx: -18 - Math.random() * 22, vy: 42 + Math.random() * 44, life: 9, max: 9, color: "#ffffff", size: 2 + Math.random() * 3, grav: 0, type: "dot" });
         timeAcc += dt;
         while (timeAcc >= 1) {
           timeAcc -= 1; timeLeft--;
@@ -989,10 +1111,52 @@
           ctx.beginPath(); ctx.arc(ex - 40, ey, 1.6 + rnd(e2 * 11) * 1.8, 0, Math.PI * 2); ctx.fill();
         }
       }
+      function drawIceBackground() {
+        var g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+        g.addColorStop(0, "#7cc4ee"); g.addColorStop(0.6, "#bfe6f7"); g.addColorStop(1, "#eaf7ff");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+        // Sol pálido de inverno
+        ctx.fillStyle = "rgba(255,255,224,0.9)"; ctx.beginPath(); ctx.arc(852 - camX * 0.04, 66, 28, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fffde7"; ctx.beginPath(); ctx.arc(852 - camX * 0.04, 66, 21, 0, Math.PI * 2); ctx.fill();
+        // Nuvens de neve (parallax)
+        ctx.fillStyle = "rgba(255,255,255,0.95)";
+        for (var i = 0; i < 30; i++) {
+          var cx = i * 389 + rnd(i) * 160 - camX * 0.32;
+          cx = ((cx % (LEVEL_TILES * TILE * 0.32 + 900)) + LEVEL_TILES * TILE * 0.32 + 900) % (LEVEL_TILES * TILE * 0.32 + 900) - 200;
+          var cy = 26 + rnd(i * 3) * 100, s = 0.7 + rnd(i * 7) * 0.8;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 34 * s, 15 * s, 0, 0, Math.PI * 2);
+          ctx.ellipse(cx + 24 * s, cy + 3 * s, 24 * s, 12 * s, 0, 0, Math.PI * 2);
+          ctx.ellipse(cx - 26 * s, cy + 4 * s, 22 * s, 11 * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Montanhas de neve ao fundo
+        for (var h = 0; h < 12; h++) {
+          var hx = h * 560 + rnd(h * 11) * 120 - camX * 0.5;
+          hx = ((hx % 2600) + 2600) % 2600 - 500;
+          var hr = 130 + rnd(h * 5) * 90;
+          ctx.fillStyle = h % 2 ? "#dbeefb" : "#c4e2f5";
+          ctx.beginPath(); ctx.moveTo(hx - hr, GROUND_TOP * TILE + 6); ctx.lineTo(hx, GROUND_TOP * TILE + 6 - hr * 0.9); ctx.lineTo(hx + hr, GROUND_TOP * TILE + 6); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.moveTo(hx - hr * 0.28, GROUND_TOP * TILE + 6 - hr * 0.65); ctx.lineTo(hx, GROUND_TOP * TILE + 6 - hr * 0.9); ctx.lineTo(hx + hr * 0.28, GROUND_TOP * TILE + 6 - hr * 0.65); ctx.lineTo(hx, GROUND_TOP * TILE + 6 - hr * 0.5); ctx.closePath(); ctx.fill();
+        }
+        // Pinheiros com neve
+        for (var b = 0; b < 26; b++) {
+          var bx = b * 300 + rnd(b * 13) * 120 - camX * 0.8;
+          bx = ((bx % (LEVEL_TILES * TILE * 0.8 + 700)) + LEVEL_TILES * TILE * 0.8 + 700) % (LEVEL_TILES * TILE * 0.8 + 700) - 160;
+          var by = GROUND_TOP * TILE;
+          ctx.fillStyle = "#1b5e20";
+          ctx.beginPath(); ctx.moveTo(bx - 18, by); ctx.lineTo(bx, by - 52); ctx.lineTo(bx + 18, by); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.moveTo(bx - 7, by - 34); ctx.lineTo(bx, by - 52); ctx.lineTo(bx + 7, by - 34); ctx.lineTo(bx, by - 28); ctx.closePath(); ctx.fill();
+          rect(bx - 3, by - 8, 6, 8, "#4e342e");
+        }
+      }
       function drawBackground() {
         var midTile = Math.floor((camX + VIEW_W / 2) / TILE);
         if (CAVE && midTile >= CAVE.from && midTile <= CAVE.to) { drawCaveBackground(); return; }
         if (THEME === "volcano") { drawVolcanoBackground(); return; }
+        if (THEME === "ice") { drawIceBackground(); return; }
         var g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
         if (THEME === "sunset") { g.addColorStop(0, "#e2703a"); g.addColorStop(0.55, "#f2a65a"); g.addColorStop(1, "#ffe3ae"); }
         else { g.addColorStop(0, "#4aa8ec"); g.addColorStop(0.7, "#8ecdf7"); g.addColorStop(1, "#c8ecff"); }
@@ -1093,6 +1257,22 @@
             rect(sx, sy, TILE, 4, "#8a3418");
             rect(sx + 6, sy + 6, 9, 3, "#ff7043"); rect(sx + 25, sy + 7, 8, 3, "#ff9800");
           }
+        } else if (t === "iceground") {
+          // Chão de gelo com neve por cima
+          rect(sx, sy, TILE, TILE, "#a8d4ea");
+          rect(sx + 5, sy + 18, 7, 5, "#8fbcd6"); rect(sx + 24, sy + 27, 8, 5, "#8fbcd6"); rect(sx + 14, sy + 33, 5, 4, "#8fbcd6");
+          if (!tileAt(tx, ty - 1)) {
+            rect(sx, sy, TILE, 15, "#ffffff");
+            rect(sx, sy, TILE, 5, "#eaf7ff");
+            rect(sx + 8, sy + 6, 4, 3, "#bfe6f7"); rect(sx + 26, sy + 9, 4, 3, "#bfe6f7");
+          }
+        } else if (t === "ice") {
+          // Bloco de gelo translúcido
+          rect(sx, sy, TILE, TILE, "#9fd0ea");
+          rect(sx + 3, sy + 3, TILE - 6, TILE - 6, "#bfe6f7");
+          rect(sx + 3, sy + 3, TILE - 6, 4, "#ffffff");
+          rect(sx + 6, sy + 10, 5, 14, "rgba(255,255,255,0.7)");
+          rect(sx, sy, TILE, 2, "#7fb8d8"); rect(sx, sy + TILE - 2, TILE, 2, "#7fb8d8");
         } else if (t === "pipeTL" || t === "pipeTR" || t === "pipeL" || t === "pipeR") {
           var top = (t === "pipeTL" || t === "pipeTR"), left = (t === "pipeTL" || t === "pipeL");
           var ex = top ? 3 : 0;
@@ -1124,7 +1304,7 @@
         ctx.fillStyle = "#ffd54f"; ctx.beginPath(); ctx.arc(poleX, top - 6, 8, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#f9a825"; ctx.beginPath(); ctx.arc(poleX, top - 6, 5, 0, Math.PI * 2); ctx.fill();
         var fy = top + 14 + flagAnim * (bottom - top - 66);
-        ctx.fillStyle = currentLevel === 3 ? "#d84315" : (currentLevel === 2 ? "#7b1fa2" : "#2e7d32");
+        ctx.fillStyle = currentLevel === 4 ? "#29b6f6" : (currentLevel === 3 ? "#d84315" : (currentLevel === 2 ? "#7b1fa2" : "#2e7d32"));
         ctx.beginPath(); ctx.moveTo(poleX - 4, fy); ctx.lineTo(poleX - 46, fy + 15); ctx.lineTo(poleX - 4, fy + 30); ctx.closePath(); ctx.fill();
         ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(poleX - 18, fy + 15, 6, 0, Math.PI * 2); ctx.fill();
         // Marco do meio do caminho (checkpoint)
@@ -1197,7 +1377,47 @@
       function drawEnemy(e) {
         if (e.type === "espinho") drawEspinho(e);
         else if (e.type === "voador") drawVoador(e);
+        else if (e.type === "tartaruga") drawTartaruga(e);
         else drawGosma(e);
+      }
+      function drawTartaruga(e) {
+        var x = e.x - camX, y = e.y, w = e.w, h = e.h;
+        if (x < -60 || x > VIEW_W + 60) return;
+        if (!e.alive) {
+          if (e.squash <= 0) return;
+          ctx.fillStyle = "#2e7d32";
+          ctx.beginPath(); ctx.ellipse(x + w / 2, y + h - 5, w / 2, 5, 0, 0, Math.PI * 2); ctx.fill();
+          return;
+        }
+        var dirT = e.vx > 0 ? 1 : -1;
+        if (e.shell) {
+          // Casco verde deslizando
+          ctx.fillStyle = "#2e7d32";
+          ctx.beginPath(); ctx.ellipse(x + w / 2, y + h - 2, w / 2, h / 2 + 2, 0, Math.PI, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#43a047";
+          ctx.beginPath(); ctx.ellipse(x + w / 2, y + h - 6, w / 2 - 4, 4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#e8f5e9";
+          rect(x + w * 0.22, y + h - 8, w * 0.56, 4, "#e8f5e9");
+          return;
+        }
+        var wob = Math.sin(e.anim * 8) * 1.5;
+        // Pezinhos
+        rect(x + 3 + wob, y + h - 4, 8, 4, "#1b5e20");
+        rect(x + w - 11 - wob, y + h - 4, 8, 4, "#1b5e20");
+        // Casco verde com barriga clara
+        ctx.fillStyle = "#2e7d32";
+        ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2 + 2, w / 2 - 1, h / 2 - 1, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#66bb6a";
+        ctx.beginPath(); ctx.ellipse(x + w / 2 - 3, y + h / 2 - 2, w / 2 - 7, h / 2 - 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#e8f5e9";
+        ctx.beginPath(); ctx.ellipse(x + w / 2, y + h - 6, w / 2 - 6, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+        // Cabeça e rabinho
+        ctx.fillStyle = "#43a047";
+        ctx.beginPath(); ctx.arc(x + w / 2 + dirT * (w / 2 + 2), y + h / 2 - 2, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#263238";
+        ctx.beginPath(); ctx.arc(x + w / 2 + dirT * (w / 2 + 4), y + h / 2 - 4, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#2e7d32";
+        ctx.beginPath(); ctx.moveTo(x + w / 2 - dirT * (w / 2 - 2), y + h / 2 + 4); ctx.lineTo(x + w / 2 - dirT * (w / 2 + 6), y + h / 2 + 8); ctx.lineTo(x + w / 2 - dirT * (w / 2 - 2), y + h / 2 + 9); ctx.closePath(); ctx.fill();
       }
       function drawEspinho(e) {
         var x = e.x - camX, y = e.y, w = e.w, h = e.h;
@@ -1395,7 +1615,7 @@
       // ---------- HUD e fluxo ----------
       var hudLevel = document.getElementById("hudLevel");
       function updateHUD() {
-        hudLevel.textContent = LEVEL_NAME + (currentLevel === 3 ? " · REINO DA LAVA" : (currentLevel === 2 ? " · CAVERNA DOS CRISTAIS" : " · VALE VERDE"));
+        hudLevel.textContent = LEVEL_NAME + (currentLevel === 4 ? " · REINO DO GELO" : (currentLevel === 3 ? " · REINO DA LAVA" : (currentLevel === 2 ? " · CAVERNA DOS CRISTAIS" : " · VALE VERDE")));
         hudCoins.textContent = coinCount;
         hudScore.textContent = score;
         hudLives.textContent = lives;
@@ -1405,15 +1625,19 @@
       var btnLvl1 = document.getElementById("btnLvl1");
       var btnLvl2 = document.getElementById("btnLvl2");
       var btnLvl3 = document.getElementById("btnLvl3");
+      var btnLvl4 = document.getElementById("btnLvl4");
       function updateLevelButtons() {
-        if (TEST_MODE) unlocked = 3;
+        if (TEST_MODE) unlocked = 4;
         btnLvl1.classList.toggle("selected", selectedLevel === 1);
         btnLvl2.classList.toggle("selected", selectedLevel === 2);
         btnLvl3.classList.toggle("selected", selectedLevel === 3);
+        btnLvl4.classList.toggle("selected", selectedLevel === 4);
         btnLvl2.disabled = unlocked < 2;
         btnLvl2.querySelector("small").textContent = unlocked < 2 ? "Caverna dos Cristais — bloqueada" : "Caverna dos Cristais";
         btnLvl3.disabled = unlocked < 3;
         btnLvl3.querySelector("small").textContent = unlocked < 3 ? "Reino da Lava — bloqueada" : "Reino da Lava";
+        btnLvl4.disabled = unlocked < 4;
+        btnLvl4.querySelector("small").textContent = unlocked < 4 ? "Reino do Gelo — bloqueada" : "Reino do Gelo";
       }
       function startGame(level, keep) {
         audio();
@@ -1442,6 +1666,7 @@
       btnLvl1.addEventListener("click", function () { selectedLevel = 1; updateLevelButtons(); });
       btnLvl2.addEventListener("click", function () { if (unlocked >= 2) { selectedLevel = 2; updateLevelButtons(); } });
       btnLvl3.addEventListener("click", function () { if (unlocked >= 3) { selectedLevel = 3; updateLevelButtons(); } });
+      btnLvl4.addEventListener("click", function () { if (unlocked >= 4) { selectedLevel = 4; updateLevelButtons(); } });
 
       // ---------- Entrada: teclado ----------
       function pressJump() { keys.jump = true; if (multiMode === "guest") guestJp++; else if (player) player.jbuf = 0.12; }
@@ -1550,11 +1775,14 @@
       function updatePlayerP(dt, p, inp) {
         p.anim += dt;
         if (p.inv > 0) p.inv -= dt;
-        var SPEED = 268, ACCEL = p.onGround ? 2800 : 1900, target = 0;
+        // Gelo escorrega: no gelo o personagem acelera devagar e demora para parar
+        var icy = onIce(p) && p.onGround;
+        var SPEED = 268, ACCEL = icy ? 850 : (p.onGround ? 2800 : 1900), target = 0;
         if (inp.left) { target = -SPEED; p.dir = -1; }
         if (inp.right) { target = SPEED; p.dir = 1; }
-        if (p.vx < target) p.vx = Math.min(target, p.vx + ACCEL * dt);
-        else if (p.vx > target) p.vx = Math.max(target, p.vx - ACCEL * dt);
+        var dec = (icy && target === 0) ? 320 : ACCEL;
+        if (p.vx < target) p.vx = Math.min(target, p.vx + (target === 0 ? dec : ACCEL) * dt);
+        else if (p.vx > target) p.vx = Math.max(target, p.vx - (target === 0 ? dec : ACCEL) * dt);
         p.vy += 2300 * dt; if (p.vy > 950) p.vy = 950;
         if (p.onGround) { p.coyote = 0.09; p.jumps = 0; }
         else {
@@ -1617,7 +1845,24 @@
           if (Math.abs(e.x - p.x) > 900) return;
           if (overlap(p, e)) {
             var stomp = p.vy > 60 && (p.y + p.h) - e.y < 22;
-            if (stomp && e.type === "espinho") hurtPlayerP(p);
+            if (e.type === "tartaruga") {
+              if (stomp) {
+                if (e.shell) {
+                  e.vx = (e.vx !== 0) ? 0 : ((p.x + p.w / 2 < e.x + e.w / 2) ? 260 : -260);
+                  sfx("kick");
+                } else {
+                  e.shell = true; e.vx = 0; e.y += e.h - 18; e.h = 18;
+                  sfx("stomp");
+                  burst(e.x + 15, e.y + 8, "#66bb6a", 6, 120);
+                }
+                addScore(100); addPopup(e.x + 2, e.y - 8, "100");
+                p.vy = inp.jump ? -650 : -440; p.y = e.y - p.h - 1; p.jumps = 1; p.djTime = 0;
+              } else if (e.shell && e.vx !== 0) {
+                hurtPlayerP(p);
+              } else if (e.shell) {
+                e.vx = (p.x + p.w / 2 < e.x + e.w / 2) ? 260 : -260; sfx("kick");
+              } else hurtPlayerP(p);
+            } else if (stomp && e.type === "espinho") hurtPlayerP(p);
             else if (stomp) {
               killEnemy(e); addScore(100); addPopup(e.x + 2, e.y - 8, "100"); sfx("stomp");
               p.vy = inp.jump ? -650 : -440; p.y = e.y - p.h - 1; p.jumps = 1; p.djTime = 0;
@@ -1648,6 +1893,8 @@
         if (state === "playing") { checkFireballTouchP(player); checkFireballTouchP(player2); }
         if (currentLevel === 3 && Math.random() < dt * 9)
           particles.push({ x: camX + Math.random() * VIEW_W, y: VIEW_H - 14, vx: (Math.random() - 0.5) * 16, vy: -34 - Math.random() * 46, life: 1.1, max: 1.1, color: Math.random() < 0.5 ? "#ff9800" : "#ffd54f", size: 2 + Math.random() * 2.5, grav: -24, type: "dot" });
+        if (currentLevel === 4 && Math.random() < dt * 26)
+          particles.push({ x: camX + Math.random() * VIEW_W, y: -8, vx: -18 - Math.random() * 22, vy: 42 + Math.random() * 44, life: 9, max: 9, color: "#ffffff", size: 2 + Math.random() * 3, grav: 0, type: "dot" });
         timeAcc += dt;
         while (timeAcc >= 1) {
           timeAcc -= 1; timeLeft--;
@@ -1670,7 +1917,7 @@
         mpSend({
           t: "s",
           p1: snapPlayer(player), p2: snapPlayer(player2),
-          e: enemies.map(function (e) { return [Math.round(e.x), Math.round(e.y), e.alive ? 1 : 0, Math.round(e.squash * 20)]; }),
+          e: enemies.map(function (e) { return [Math.round(e.x), Math.round(e.y), e.alive ? 1 : 0, Math.round(e.squash * 20), e.shell ? 1 : 0]; }),
           c: coins.map(function (c) { return c.taken ? "1" : "0"; }).join(""),
           fb: fireballs.map(function (f) { return [Math.round(f.y), Math.round(f.vy), f.wait > 0 ? 1 : 0]; }),
           it: items.map(function (it) { return [Math.round(it.x), Math.round(it.y), it.rising > 0 ? 1 : 0]; }),
@@ -1679,7 +1926,7 @@
           // Só números e flags: a tela de fim de partida é montada no aparelho do
           // convidado, nunca com HTML vindo do outro jogador.
           end: (state === "won" || state === "over")
-            ? { won: state === "won", next: currentLevel < 3 && !btnNext.hidden }
+            ? { won: state === "won", next: currentLevel < 4 && !btnNext.hidden }
             : null
         });
       }
@@ -1696,6 +1943,8 @@
         m.e.forEach(function (s, i) {
           var e = enemies[i]; if (!e) return;
           e.x = s[0]; e.y = s[1]; e.alive = !!s[2]; e.squash = s[3] / 20; e.anim += 0.05;
+          // Casco da tartaruga (fase 4): a altura muda quando vira casco
+          if (e.type === "tartaruga") { e.shell = !!s[4]; e.h = e.shell ? 18 : 26; }
         });
         for (var i = 0; i < coins.length && i < m.c.length; i++) coins[i].taken = m.c.charAt(i) === "1";
         m.fb.forEach(function (s, i) {
@@ -1712,11 +1961,12 @@
           if (ovEnd.hidden) {
             // Mensagem montada aqui, só com os números recebidos (nada de HTML remoto)
             if (m.end.won) {
-              endTitle.textContent = currentLevel === 3 ? "🎉 Você zerou o Mundo do Salto!" : (currentLevel === 2 ? "🎉 Fase 2-1 completa!" : "🎉 Fase 1-1 completa!");
+              endTitle.textContent = currentLevel === 4 ? "🎉 Você zerou o Mundo do Salto!" : (currentLevel === 3 ? "🎉 Fase 3-1 completa!" : (currentLevel === 2 ? "🎉 Fase 2-1 completa!" : "🎉 Fase 1-1 completa!"));
               var extra = "";
               if (currentLevel === 1) extra = "<br /><b>Você desbloqueou a Fase 2-1: a Caverna dos Cristais!</b>";
               else if (currentLevel === 2) extra = "<br /><b>Você desbloqueou a Fase 3-1: o Reino da Lava!</b>";
-              else extra = "<br /><b>Você completou as três fases do Mundo do Salto!</b>";
+              else if (currentLevel === 3) extra = "<br /><b>Você desbloqueou a Fase 4-1: o Reino do Gelo!</b>";
+              else extra = "<br /><b>Você completou as quatro fases do Mundo do Salto!</b>";
               endText.innerHTML = "A dupla alcançou a bandeira!<br />Pontos: <b>" + (m.sc | 0) + "</b> (bônus de tempo: " + (m.tm | 0) * 10 + ")<br />Moedas: <b>" + (m.cn | 0) + "</b> · Vidas restantes: <b>" + (m.lv | 0) + "</b>" + extra;
             } else {
               endTitle.textContent = "Fim de jogo";
@@ -1772,7 +2022,7 @@
         } else if (m.t === "again") {
           if (state === "won" || state === "over") startMultiGame(currentLevel);
         } else if (m.t === "next") {
-          if (state === "won" && currentLevel < 3) startMultiGame(currentLevel + 1, true);
+          if (state === "won" && currentLevel < 4) startMultiGame(currentLevel + 1, true);
         }
       }
       function guestOnMsg(m) {
@@ -1855,14 +2105,16 @@
       bindCopy("btnCopyHost", "taHostCode");
       bindCopy("btnCopyGuest", "taGuestCode");
 
-      var mpLvlBtns = [document.getElementById("mpLvl1"), document.getElementById("mpLvl2"), document.getElementById("mpLvl3")];
+      var mpLvlBtns = [document.getElementById("mpLvl1"), document.getElementById("mpLvl2"), document.getElementById("mpLvl3"), document.getElementById("mpLvl4")];
       function updateMpLevelButtons() {
-        if (TEST_MODE) unlocked = 3;
+        if (TEST_MODE) unlocked = 4;
         mpLvlBtns.forEach(function (b, i) { b.classList.toggle("selected", mpLevel === i + 1); });
         mpLvlBtns[1].disabled = unlocked < 2;
         mpLvlBtns[1].querySelector("small").textContent = unlocked < 2 ? "Caverna dos Cristais — bloqueada" : "Caverna dos Cristais";
         mpLvlBtns[2].disabled = unlocked < 3;
         mpLvlBtns[2].querySelector("small").textContent = unlocked < 3 ? "Reino da Lava — bloqueada" : "Reino da Lava";
+        mpLvlBtns[3].disabled = unlocked < 4;
+        mpLvlBtns[3].querySelector("small").textContent = unlocked < 4 ? "Reino do Gelo — bloqueada" : "Reino do Gelo";
       }
       mpLvlBtns.forEach(function (b, i) {
         b.addEventListener("click", function () { if (i === 0 || unlocked >= i + 1) { mpLevel = i + 1; updateMpLevelButtons(); } });
