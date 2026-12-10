@@ -1,0 +1,1108 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Bombardeiro</title>
+    <style>
+      :root {
+        --bg: #eef1f6;
+        --panel: #ffffff;
+        --ink: #1c2333;
+        --muted: #5b6577;
+        --line: #d5dbe6;
+        --accent: #e2483d;
+        --accent-ink: #ffffff;
+        --btn: #232c42;
+        --btn-ink: #f4f6fb;
+        --chip: #f2f4f9;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #11151f;
+          --panel: #1a2030;
+          --ink: #eef1f8;
+          --muted: #9aa5bb;
+          --line: #2c3549;
+          --btn: #2e3a58;
+          --chip: #232b40;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      main {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 10px 12px 18px;
+      }
+      .hud {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+      }
+      .hud .title {
+        font-weight: 800;
+        font-size: 1.05rem;
+        letter-spacing: .02em;
+        margin-right: auto;
+      }
+      .hud .title small {
+        display: block;
+        font-weight: 600;
+        font-size: .72rem;
+        color: var(--muted);
+        letter-spacing: .04em;
+      }
+      .timer {
+        font-variant-numeric: tabular-nums;
+        font-weight: 800;
+        font-size: 1.15rem;
+        background: var(--chip);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 6px 12px;
+        min-height: 40px;
+        display: flex;
+        align-items: center;
+      }
+      .timer.low { color: var(--accent); }
+      button {
+        font: inherit;
+        border: 1px solid var(--line);
+        background: var(--btn);
+        color: var(--btn-ink);
+        border-radius: 10px;
+        padding: 8px 14px;
+        min-height: 40px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button:active { transform: scale(.97); }
+      .players {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .pchip {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 6px 8px;
+        font-size: .72rem;
+        line-height: 1.35;
+        min-width: 0;
+      }
+      .pchip .nm {
+        font-weight: 800;
+        font-size: .8rem;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .pchip .dot {
+        width: 10px; height: 10px;
+        border-radius: 50%;
+        flex: none;
+        border: 2px solid rgba(0,0,0,.25);
+      }
+      .pchip .st { color: var(--muted); font-weight: 600; }
+      .pchip.dead { opacity: .45; }
+      .pchip.dead .nm { text-decoration: line-through; }
+      .stage-wrap {
+        position: relative;
+        background: #20242e;
+        border-radius: 14px;
+        padding: 8px;
+        box-shadow: 0 6px 24px rgba(10, 15, 30, .25);
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 8px;
+        touch-action: none;
+      }
+      .overlay {
+        position: absolute;
+        inset: 8px;
+        border-radius: 8px;
+        background: rgba(12, 15, 24, .82);
+        color: #f2f5fb;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 20px;
+        gap: 10px;
+        overflow-y: auto;
+      }
+      @media (max-width: 480px) {
+        .overlay { padding: 12px 14px; gap: 7px; }
+        .overlay h1 { font-size: 1.45rem; }
+        .overlay h2 { font-size: 1.25rem; }
+        .overlay p { font-size: .82rem; line-height: 1.4; }
+        .overlay .big-btn { font-size: 1.05rem; padding: 11px 28px; min-height: 48px; }
+      }
+      .overlay[hidden] { display: none; }
+      .overlay h1 {
+        margin: 0;
+        font-size: 2rem;
+        letter-spacing: .03em;
+        text-shadow: 0 3px 0 rgba(0,0,0,.4);
+      }
+      .overlay h2 { margin: 0; font-size: 1.5rem; }
+      .overlay p { margin: 0; color: #c6cede; font-size: .92rem; line-height: 1.5; max-width: 40ch; }
+      .overlay .big-btn {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border: none;
+        font-size: 1.15rem;
+        padding: 14px 34px;
+        border-radius: 12px;
+        min-height: 52px;
+        box-shadow: 0 4px 0 #9c2b23;
+        animation: pulseGlow 1.2s ease-in-out infinite;
+      }
+      /* pulso só no brilho, sem mover o botão */
+      @keyframes pulseGlow {
+        0%, 100% { box-shadow: 0 4px 0 #9c2b23, 0 0 0 0 rgba(226, 72, 61, .45); }
+        50% { box-shadow: 0 4px 0 #9c2b23, 0 0 0 9px rgba(226, 72, 61, 0); }
+      }
+      .overlay .ghost-btn {
+        background: transparent;
+        color: #dfe5f2;
+        border: 1px solid #55617c;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .overlay .big-btn { animation: none; }
+      }
+      .count {
+        position: absolute;
+        inset: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 4.2rem;
+        font-weight: 900;
+        color: #fff;
+        text-shadow: 0 4px 0 rgba(0,0,0,.45), 0 0 34px rgba(255,180,0,.65);
+        pointer-events: none;
+      }
+      .count[hidden] { display: none; }
+      .banner {
+        margin-top: 8px;
+        text-align: center;
+        font-weight: 700;
+        color: var(--accent);
+        min-height: 1.3em;
+        font-size: .95rem;
+      }
+      .controls {
+        margin-top: 6px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      .dpad {
+        display: grid;
+        grid-template-columns: repeat(3, 56px);
+        grid-template-rows: repeat(3, 56px);
+        gap: 4px;
+      }
+      .dpad button {
+        font-size: 1.25rem;
+        padding: 0;
+        border-radius: 12px;
+        touch-action: none;
+      }
+      .dpad .up    { grid-area: 1 / 2; }
+      .dpad .left  { grid-area: 2 / 1; }
+      .dpad .right { grid-area: 2 / 3; }
+      .dpad .down  { grid-area: 3 / 2; }
+      .dpad .mid {
+        grid-area: 2 / 2;
+        background: var(--chip);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .bomb-btn {
+        width: 108px;
+        height: 108px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        font-size: 1.02rem;
+        font-weight: 900;
+        letter-spacing: .03em;
+        box-shadow: 0 5px 0 #9c2b23;
+        touch-action: none;
+        flex: none;
+      }
+      .bomb-btn:active { transform: scale(.95); box-shadow: 0 2px 0 #9c2b23; }
+      .help {
+        margin-top: 14px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: .88rem;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+      .help strong { color: var(--ink); }
+      .help ul { margin: 6px 0 0; padding-left: 18px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="hud">
+        <div class="title">BOMBARDEIRO<small>FASE 1 — ARENA DE TIJOLOS</small></div>
+        <div class="timer" id="timer">2:30</div>
+        <button id="pauseBtn" type="button">Pausar</button>
+        <button id="restartBtn" type="button">↻ Reiniciar</button>
+        <button id="soundBtn" type="button">Som: ligado</button>
+      </div>
+
+      <div class="players" id="players"></div>
+
+      <div class="stage-wrap">
+        <canvas id="game" width="520" height="440"></canvas>
+        <div class="count" id="count" hidden></div>
+        <div class="overlay" id="startOverlay">
+          <h1>💣 BOMBARDEIRO</h1>
+          <p>Arena estilo Bomberman do Super Nintendo. Você contra <strong>3 robôs do computador</strong>: Rex, Luna e Bolt.</p>
+          <p>Plante bombas, quebre os tijolos, pegue os itens de poder e seja o <strong>último de pé</strong> na arena!</p>
+          <button class="big-btn" id="playBtn" type="button">▶ JOGAR</button>
+          <p>Setas ou WASD para andar · Espaço para a bomba<br />No celular: use o direcional e o botão BOMBA</p>
+        </div>
+        <div class="overlay" id="endOverlay" hidden>
+          <h2 id="endTitle">Fim de jogo</h2>
+          <p id="endText"></p>
+          <button class="big-btn" id="againBtn" type="button">↻ JOGAR DE NOVO</button>
+        </div>
+        <div class="overlay" id="pauseOverlay" hidden>
+          <h2>⏸ Pausado</h2>
+          <p>Respire, mestre. A arena espera.</p>
+          <button class="big-btn" id="resumeBtn" type="button">▶ CONTINUAR</button>
+          <button class="ghost-btn" id="pauseRestartBtn" type="button">↻ REINICIAR</button>
+        </div>
+      </div>
+
+      <div class="banner" id="banner"></div>
+
+      <div class="controls">
+        <div class="dpad">
+          <button class="up" data-dir="up" type="button" aria-label="Cima">▲</button>
+          <button class="left" data-dir="left" type="button" aria-label="Esquerda">◀</button>
+          <div class="mid"></div>
+          <button class="right" data-dir="right" type="button" aria-label="Direita">▶</button>
+          <button class="down" data-dir="down" type="button" aria-label="Baixo">▼</button>
+        </div>
+        <button class="bomb-btn" id="bombBtn" type="button">💣<br />BOMBA</button>
+      </div>
+
+      <div class="help">
+        <strong>Como jogar</strong>
+        <ul>
+          <li><strong>Bomba:</strong> explode em cruz depois de 2 segundos. Não fique na linha da explosão — nem da sua!</li>
+          <li><strong>Tijolos laranja</strong> quebram com a explosão e podem esconder itens.</li>
+          <li><strong>Itens:</strong> 💣 bomba extra · 🔥 chama maior · 👟 mais velocidade.</li>
+          <li><strong>Vitória:</strong> ser o último de pé. Se o tempo acabar, quem estiver vivo divide a arena.</li>
+          <li><strong>Teclas:</strong> setas/WASD andam, Espaço planta a bomba, P pausa, R reinicia.</li>
+        </ul>
+      </div>
+    </main>
+
+    <script>
+      "use strict";
+      // ============ Constantes da arena ============
+      var COLS = 13, ROWS = 11, TILE = 40;
+      var FUSE = 2.0;            // segundos até a bomba explodir
+      var FLAME_TIME = 0.45;     // duração da chama
+      var MATCH_TIME = 150;      // 2:30
+      var FLOOR = 0, SOLID = 1, BLOCK = 2;
+
+      var canvas = document.getElementById("game");
+      var ctx = canvas.getContext("2d");
+
+      // ============ Áudio (WebAudio, sem arquivos) ============
+      var audioCtx = null, soundOn = true;
+      function ac() {
+        if (!audioCtx) {
+          try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+      function beep(freq, dur, type, vol, slideTo) {
+        if (!soundOn) return;
+        var a = ac(); if (!a) return;
+        var o = a.createOscillator(), g = a.createGain();
+        o.type = type || "square";
+        o.frequency.setValueAtTime(freq, a.currentTime);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, a.currentTime + dur);
+        g.gain.setValueAtTime(vol || 0.12, a.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur);
+        o.connect(g); g.connect(a.destination);
+        o.start(); o.stop(a.currentTime + dur);
+      }
+      function noiseBurst(dur, vol) {
+        if (!soundOn) return;
+        var a = ac(); if (!a) return;
+        var len = Math.floor(a.sampleRate * dur);
+        var buf = a.createBuffer(1, len, a.sampleRate);
+        var d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        var src = a.createBufferSource(); src.buffer = buf;
+        var g = a.createGain(); g.gain.value = vol || 0.25;
+        var f = a.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 900;
+        src.connect(f); f.connect(g); g.connect(a.destination);
+        src.start();
+      }
+      function sndPlace()  { beep(220, 0.08, "square", 0.10, 160); }
+      function sndBoom()   { noiseBurst(0.35, 0.30); beep(90, 0.3, "sawtooth", 0.15, 40); }
+      function sndPower()  { beep(660, 0.09, "square", 0.12); setTimeout(function(){ beep(880, 0.09, "square", 0.12); }, 80); setTimeout(function(){ beep(1320, 0.14, "square", 0.12); }, 160); }
+      function sndDie()    { beep(520, 0.35, "sawtooth", 0.14, 90); }
+      function sndWin()    { var n = [523, 659, 784, 1046]; for (var i = 0; i < n.length; i++) (function(f, t){ setTimeout(function(){ beep(f, 0.16, "square", 0.13); }, t); })(n[i], i * 140); }
+
+      // ============ Estado do jogo ============
+      var grid = [], bombs = [], flames = [], powerups = [], players = [];
+      var state = "ready"; // ready | count | playing | paused | over
+      var timeLeft = MATCH_TIME, countT = 0, countStep = 0, lastTs = 0, shake = 0;
+      var humanDead = false;
+
+      var SPAWNS = [
+        { c: 1,  r: 1,  name: "Você", color: "#2f6df6", dark: "#1b44a5", bot: false },
+        { c: 11, r: 1,  name: "Rex",  color: "#e2483d", dark: "#9c2b23", bot: true },
+        { c: 1,  r: 9,  name: "Luna", color: "#c44ce0", dark: "#7e2a99", bot: true },
+        { c: 11, r: 9,  name: "Bolt", color: "#35b558", dark: "#1e7a38", bot: true }
+      ];
+
+      function key(c, r) { return c + "," + r; }
+      function cellOf(e) { return { c: Math.floor(e.x / TILE), r: Math.floor(e.y / TILE) }; }
+      function center(c, r) { return { x: (c + 0.5) * TILE, y: (r + 0.5) * TILE }; }
+
+      function buildArena() {
+        grid = []; bombs = []; flames = []; powerups = [];
+        for (var r = 0; r < ROWS; r++) {
+          grid.push([]);
+          for (var c = 0; c < COLS; c++) {
+            var v = FLOOR;
+            if (c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1) v = SOLID;
+            else if (c % 2 === 0 && r % 2 === 0) v = SOLID;
+            grid[r].push(v);
+          }
+        }
+        // área livre ao redor de cada nascente
+        var clear = {};
+        SPAWNS.forEach(function (s) {
+          [[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(function (d) {
+            clear[key(s.c + d[0], s.r + d[1])] = true;
+          });
+        });
+        for (var r2 = 1; r2 < ROWS - 1; r2++) {
+          for (var c2 = 1; c2 < COLS - 1; c2++) {
+            if (grid[r2][c2] === FLOOR && !clear[key(c2, r2)] && Math.random() < 0.72) {
+              grid[r2][c2] = BLOCK;
+            }
+          }
+        }
+        players = SPAWNS.map(function (s, i) {
+          var p = center(s.c, s.r);
+          return {
+            id: i, name: s.name, color: s.color, dark: s.dark, bot: s.bot,
+            x: p.x, y: p.y, face: "down", moving: false, walk: 0,
+            alive: true, speed: 3.1, range: 2, maxBombs: 1,
+            inputDir: null, path: null, pathIdx: 0, thinkAt: 0, bombCd: 0
+          };
+        });
+        timeLeft = MATCH_TIME;
+        humanDead = false;
+        document.getElementById("banner").textContent = "";
+        renderChips();
+        updateTimer();
+      }
+
+      // ============ Colisão ============
+      function bombAt(c, r) {
+        for (var i = 0; i < bombs.length; i++) if (bombs[i].c === c && bombs[i].r === r) return bombs[i];
+        return null;
+      }
+      function isSolidFor(c, r, e) {
+        if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return true;
+        if (grid[r][c] !== FLOOR) return true;
+        var b = bombAt(c, r);
+        if (b) {
+          if (e && b.owner === e) {
+            // dono ainda está sobre a bomba: pode sair
+            var bc = center(b.c, b.r);
+            if (Math.abs(e.x - bc.x) < TILE * 0.55 && Math.abs(e.y - bc.y) < TILE * 0.55) return false;
+          }
+          return true;
+        }
+        return false;
+      }
+
+      function moveAxis(e, dx, dy) {
+        var half = 12;
+        if (dx !== 0) {
+          var nx = e.x + dx;
+          var edge = dx > 0 ? nx + half : nx - half;
+          var c = Math.floor(edge / TILE);
+          var r1 = Math.floor((e.y - half + 3) / TILE), r2 = Math.floor((e.y + half - 3) / TILE);
+          for (var r = r1; r <= r2; r++) {
+            if (isSolidFor(c, r, e)) { nx = dx > 0 ? c * TILE - half - 0.01 : (c + 1) * TILE + half + 0.01; break; }
+          }
+          e.x = nx;
+        }
+        if (dy !== 0) {
+          var ny = e.y + dy;
+          var edge2 = dy > 0 ? ny + half : ny - half;
+          var rr = Math.floor(edge2 / TILE);
+          var c1 = Math.floor((e.x - half + 3) / TILE), c2 = Math.floor((e.x + half - 3) / TILE);
+          for (var cc = c1; cc <= c2; cc++) {
+            if (isSolidFor(cc, rr, e)) { ny = dy > 0 ? rr * TILE - half - 0.01 : (rr + 1) * TILE + half + 0.01; break; }
+          }
+          e.y = ny;
+        }
+      }
+
+      function moveEntity(e, dt) {
+        e.moving = false;
+        var dir = e.inputDir;
+        if (!dir || !e.alive) return;
+        var sp = e.speed * TILE * dt;
+        var cell = cellOf(e), ctr = center(cell.c, cell.r);
+        if (dir.x !== 0) {
+          if (Math.abs(e.y - ctr.y) > 2) {
+            moveAxis(e, 0, Math.sign(ctr.y - e.y) * Math.min(sp, Math.abs(ctr.y - e.y)));
+          } else {
+            e.y = ctr.y;
+            moveAxis(e, dir.x * sp, 0);
+            e.face = dir.x < 0 ? "left" : "right";
+          }
+        } else if (dir.y !== 0) {
+          if (Math.abs(e.x - ctr.x) > 2) {
+            moveAxis(e, Math.sign(ctr.x - e.x) * Math.min(sp, Math.abs(ctr.x - e.x)), 0);
+          } else {
+            e.x = ctr.x;
+            moveAxis(e, 0, dir.y * sp);
+            e.face = dir.y < 0 ? "up" : "down";
+          }
+        }
+        e.moving = true;
+        e.walk += dt * 10;
+      }
+
+      // ============ Bombas e explosões ============
+      function placeBomb(e) {
+        if (!e.alive || state !== "playing") return false;
+        var cell = cellOf(e);
+        if (bombAt(cell.c, cell.r)) return false;
+        var active = 0;
+        bombs.forEach(function (b) { if (b.owner === e) active++; });
+        if (active >= e.maxBombs) return false;
+        bombs.push({ c: cell.c, r: cell.r, fuse: FUSE, range: e.range, owner: e });
+        sndPlace();
+        return true;
+      }
+
+      function blastCells(b) {
+        var cells = [{ c: b.c, r: b.r, end: true, dir: "c" }];
+        var dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        dirs.forEach(function (d) {
+          for (var i = 1; i <= b.range; i++) {
+            var c = b.c + d[0] * i, r = b.r + d[1] * i;
+            if (c < 0 || r < 0 || c >= COLS || r >= ROWS) break;
+            if (grid[r][c] === SOLID) break;
+            cells.push({ c: c, r: r, end: i === b.range || grid[r][c] === BLOCK, dir: d[0] !== 0 ? "h" : "v" });
+            if (grid[r][c] === BLOCK) break;
+          }
+        });
+        return cells;
+      }
+
+      function explode(b) {
+        var cells = blastCells(b);
+        flames.push({ cells: cells, t: FLAME_TIME });
+        cells.forEach(function (cl) {
+          if (grid[cl.r][cl.c] === BLOCK) {
+            grid[cl.r][cl.c] = FLOOR;
+            if (Math.random() < 0.28) {
+              var types = ["bomb", "fire", "speed"];
+              powerups.push({ c: cl.c, r: cl.r, type: types[Math.floor(Math.random() * types.length)] });
+            }
+          }
+          var other = bombAt(cl.c, cl.r);
+          if (other && other !== b && other.fuse > 0.08) other.fuse = 0.08; // reação em cadeia
+        });
+        shake = Math.max(shake, 5);
+        sndBoom();
+      }
+
+      function killCheck() {
+        players.forEach(function (p) {
+          if (!p.alive) return;
+          var cell = cellOf(p);
+          for (var i = 0; i < flames.length; i++) {
+            var hit = flames[i].cells.some(function (cl) { return cl.c === cell.c && cl.r === cell.r; });
+            if (hit) {
+              p.alive = false;
+              sndDie();
+              if (!p.bot) {
+                humanDead = true;
+                document.getElementById("banner").textContent = "Você foi eliminado! Assistindo os robôs até o fim…";
+              }
+              renderChips();
+              break;
+            }
+          }
+        });
+      }
+
+      function pickupCheck() {
+        players.forEach(function (p) {
+          if (!p.alive) return;
+          var cell = cellOf(p);
+          for (var i = powerups.length - 1; i >= 0; i--) {
+            var pu = powerups[i];
+            if (pu.c === cell.c && pu.r === cell.r) {
+              if (pu.type === "bomb") p.maxBombs++;
+              else if (pu.type === "fire") p.range++;
+              else if (pu.type === "speed") p.speed = Math.min(p.speed + 0.45, 5.2);
+              powerups.splice(i, 1);
+              if (!p.bot) sndPower();
+              renderChips();
+            }
+          }
+        });
+      }
+
+      // ============ IA dos robôs ============
+      function computeDanger() {
+        var danger = {};
+        bombs.forEach(function (b) {
+          blastCells(b).forEach(function (cl) {
+            var k = key(cl.c, cl.r);
+            if (danger[k] === undefined || b.fuse < danger[k]) danger[k] = b.fuse;
+          });
+        });
+        flames.forEach(function (f) {
+          f.cells.forEach(function (cl) { danger[key(cl.c, cl.r)] = 0; });
+        });
+        return danger;
+      }
+
+      function bfs(start, isGoal, passable) {
+        var q = [start], prev = {}, seen = {};
+        seen[key(start.c, start.r)] = true;
+        while (q.length) {
+          var cur = q.shift();
+          if (isGoal(cur)) {
+            var path = [cur], k = key(cur.c, cur.r);
+            while (prev[k]) { cur = prev[k]; path.unshift(cur); k = key(cur.c, cur.r); }
+            return path;
+          }
+          var dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+          for (var i = 0; i < 4; i++) {
+            var nc = cur.c + dirs[i][0], nr = cur.r + dirs[i][1];
+            var nk = key(nc, nr);
+            if (seen[nk]) continue;
+            if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
+            if (!passable(nc, nr)) continue;
+            seen[nk] = true;
+            prev[nk] = cur;
+            q.push({ c: nc, r: nr });
+          }
+        }
+        return null;
+      }
+
+      function botThink(bot) {
+        var cell = cellOf(bot);
+        var danger = computeDanger();
+        var myKey = key(cell.c, cell.r);
+        var passableSafe = function (c, r) {
+          if (grid[r][c] !== FLOOR) return false;
+          if (bombAt(c, r)) return false;
+          var d = danger[key(c, r)];
+          return d === undefined || d > 0.85;
+        };
+        var passableLoose = function (c, r) {
+          if (grid[r][c] !== FLOOR) return false;
+          if (bombAt(c, r)) return false;
+          return true;
+        };
+
+        // 1) Fugir se estiver em perigo
+        if (danger[myKey] !== undefined && danger[myKey] < 1.6) {
+          var flee = bfs(cell,
+            function (cc) { return danger[key(cc.c, cc.r)] === undefined; },
+            passableLoose);
+          if (flee && flee.length > 1) { bot.path = flee; bot.pathIdx = 1; return; }
+        }
+
+        // 2) Vale plantar bomba? (tijolo ou inimigo no alcance + rota de fuga)
+        var worth = false;
+        var dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        for (var i = 0; i < 4 && !worth; i++) {
+          for (var s = 1; s <= bot.range; s++) {
+            var c = cell.c + dirs[i][0] * s, r = cell.r + dirs[i][1] * s;
+            if (grid[r][c] === SOLID) break;
+            if (grid[r][c] === BLOCK) { worth = true; break; }
+            var enemyThere = players.some(function (p) {
+              if (p === bot || !p.alive) return false;
+              var pc = cellOf(p);
+              return pc.c === c && pc.r === r;
+            });
+            if (enemyThere) { worth = true; break; }
+          }
+        }
+        if (worth && bot.bombCd <= 0 && !bombAt(cell.c, cell.r)) {
+          // simula o perigo com a bomba nova e procura fuga
+          var simDanger = computeDanger();
+          blastCells({ c: cell.c, r: cell.r, range: bot.range }).forEach(function (cl) {
+            simDanger[key(cl.c, cl.r)] = FUSE;
+          });
+          var escape = bfs(cell,
+            function (cc) { return simDanger[key(cc.c, cc.r)] === undefined; },
+            function (c2, r2) {
+              if (grid[r2][c2] !== FLOOR) return false;
+              if (bombAt(c2, r2)) return false;
+              var d = simDanger[key(c2, r2)];
+              return d === undefined || d > 1.2;
+            });
+          if (escape && escape.length > 1 && escape.length <= 8) {
+            if (placeBomb(bot)) {
+              bot.bombCd = 0.4;
+              bot.path = escape; bot.pathIdx = 1;
+              return;
+            }
+          }
+        }
+
+        // 3) Buscar item visível
+        if (powerups.length) {
+          var toPu = bfs(cell,
+            function (cc) { return powerups.some(function (pu) { return pu.c === cc.c && pu.r === cc.r; }); },
+            passableSafe);
+          if (toPu && toPu.length > 1) { bot.path = toPu; bot.pathIdx = 1; return; }
+        }
+
+        // 4) Perseguir o jogador vivo mais próximo
+        var foes = players.filter(function (p) { return p !== bot && p.alive; });
+        if (foes.length) {
+          var foeCells = foes.map(function (p) { return cellOf(p); });
+          var chase = bfs(cell,
+            function (cc) { return foeCells.some(function (fc) { return fc.c === cc.c && fc.r === cc.r; }); },
+            passableSafe);
+          if (chase && chase.length > 1) { bot.path = chase; bot.pathIdx = 1; return; }
+        }
+
+        // 5) Procurar tijolo para quebrar
+        var toBlock = bfs(cell,
+          function (cc) {
+            return dirs.some(function (d) {
+              var c2 = cc.c + d[0], r2 = cc.r + d[1];
+              return c2 >= 0 && r2 >= 0 && c2 < COLS && r2 < ROWS && grid[r2][c2] === BLOCK;
+            });
+          },
+          passableSafe);
+        if (toBlock && toBlock.length > 1) { bot.path = toBlock; bot.pathIdx = 1; return; }
+
+        bot.path = null;
+      }
+
+      function botControl(bot, dt) {
+        bot.inputDir = null;
+        if (!bot.alive) return;
+        bot.bombCd -= dt;
+        bot.thinkAt -= dt;
+        var cell = cellOf(bot);
+        var danger = computeDanger();
+        var inDanger = danger[key(cell.c, cell.r)] !== undefined && danger[key(cell.c, cell.r)] < 1.6;
+
+        if (inDanger || bot.thinkAt <= 0 || !bot.path || bot.pathIdx >= bot.path.length) {
+          botThink(bot);
+          bot.thinkAt = inDanger ? 0.25 : 0.6 + Math.random() * 0.3;
+        }
+        if (bot.path && bot.pathIdx < bot.path.length) {
+          var target = bot.path[bot.pathIdx];
+          var ctr = center(target.c, target.r);
+          var dx = ctr.x - bot.x, dy = ctr.y - bot.y;
+          if (Math.abs(dx) < 3 && Math.abs(dy) < 3) {
+            bot.pathIdx++;
+          } else if (Math.abs(dx) >= Math.abs(dy)) {
+            bot.inputDir = { x: Math.sign(dx), y: 0 };
+          } else {
+            bot.inputDir = { x: 0, y: Math.sign(dy) };
+          }
+        }
+      }
+
+      // ============ Entrada do jogador ============
+      var heldDirs = [];
+      var DIRV = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+      function pushDir(d) {
+        var i = heldDirs.indexOf(d);
+        if (i >= 0) heldDirs.splice(i, 1);
+        heldDirs.push(d);
+      }
+      function releaseDir(d) {
+        var i = heldDirs.indexOf(d);
+        if (i >= 0) heldDirs.splice(i, 1);
+      }
+      function humanInput() {
+        var h = players[0];
+        if (!h) return;
+        var d = heldDirs[heldDirs.length - 1];
+        h.inputDir = d ? DIRV[d] : null;
+      }
+      var KEYMAP = {
+        ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+        KeyW: "up", KeyS: "down", KeyA: "left", KeyD: "right"
+      };
+      document.addEventListener("keydown", function (ev) {
+        if (KEYMAP[ev.code]) { pushDir(KEYMAP[ev.code]); ev.preventDefault(); }
+        else if (ev.code === "Space") {
+          if (state === "playing" && players[0]) placeBomb(players[0]);
+          ev.preventDefault();
+        } else if (ev.code === "KeyP") { togglePause(); }
+        else if (ev.code === "KeyR") { startMatch(); }
+      });
+      document.addEventListener("keyup", function (ev) {
+        if (KEYMAP[ev.code]) releaseDir(KEYMAP[ev.code]);
+      });
+      document.querySelectorAll(".dpad button[data-dir]").forEach(function (btn) {
+        var d = btn.getAttribute("data-dir");
+        btn.addEventListener("pointerdown", function (ev) { ev.preventDefault(); btn.setPointerCapture(ev.pointerId); pushDir(d); });
+        btn.addEventListener("pointerup", function () { releaseDir(d); });
+        btn.addEventListener("pointercancel", function () { releaseDir(d); });
+        btn.addEventListener("lostpointercapture", function () { releaseDir(d); });
+      });
+      var bombBtn = document.getElementById("bombBtn");
+      bombBtn.addEventListener("pointerdown", function (ev) {
+        ev.preventDefault();
+        if (state === "playing" && players[0]) placeBomb(players[0]);
+      });
+
+      // ============ Fluxo da partida ============
+      var startOverlay = document.getElementById("startOverlay");
+      var endOverlay = document.getElementById("endOverlay");
+      var pauseOverlay = document.getElementById("pauseOverlay");
+      var countEl = document.getElementById("count");
+
+      function startMatch() {
+        buildArena();
+        startOverlay.hidden = true;
+        endOverlay.hidden = true;
+        pauseOverlay.hidden = true;
+        state = "count";
+        countT = 0; countStep = 0;
+        countEl.hidden = false;
+        countEl.textContent = "3";
+        ac();
+      }
+      function endMatch(title, text, humanWon) {
+        state = "over";
+        document.getElementById("endTitle").textContent = title;
+        document.getElementById("endText").textContent = text;
+        endOverlay.hidden = false;
+        if (humanWon) sndWin();
+      }
+      function checkEnd() {
+        if (state !== "playing") return;
+        var alive = players.filter(function (p) { return p.alive; });
+        if (alive.length <= 1) {
+          if (alive.length === 1) {
+            var w = alive[0];
+            if (w.bot) endMatch("🏆 " + w.name + " venceu!", "O robô " + w.name + " foi o último de pé na arena. Tente de novo, mestre!", false);
+            else endMatch("🏆 Você venceu!", "Você foi o último de pé e dominou a Arena de Tijolos. Parabéns, mestre!", true);
+          } else {
+            endMatch("💥 Empate total!", "Todo mundo explodiu junto. A arena ficou vazia!", false);
+          }
+        }
+      }
+      function togglePause() {
+        if (state === "playing") {
+          state = "paused";
+          pauseOverlay.hidden = false;
+          document.getElementById("pauseBtn").textContent = "Continuar";
+        } else if (state === "paused") {
+          state = "playing";
+          pauseOverlay.hidden = true;
+          document.getElementById("pauseBtn").textContent = "Pausar";
+        }
+      }
+
+      document.getElementById("playBtn").addEventListener("click", startMatch);
+      document.getElementById("againBtn").addEventListener("click", startMatch);
+      document.getElementById("restartBtn").addEventListener("click", startMatch);
+      document.getElementById("pauseRestartBtn").addEventListener("click", startMatch);
+      document.getElementById("pauseBtn").addEventListener("click", togglePause);
+      document.getElementById("resumeBtn").addEventListener("click", togglePause);
+      document.getElementById("soundBtn").addEventListener("click", function () {
+        soundOn = !soundOn;
+        this.textContent = soundOn ? "Som: ligado" : "Som: desligado";
+        if (soundOn) ac();
+      });
+
+      // ============ HUD ============
+      function renderChips() {
+        var wrap = document.getElementById("players");
+        wrap.innerHTML = "";
+        players.forEach(function (p) {
+          var div = document.createElement("div");
+          div.className = "pchip" + (p.alive ? "" : " dead");
+          div.innerHTML =
+            '<div class="nm"><span class="dot" style="background:' + p.color + '"></span>' + p.name + "</div>" +
+            '<div class="st">' + (p.alive ? "na arena" : "eliminado") + "</div>" +
+            "<div>💣 " + p.maxBombs + " · 🔥 " + p.range + " · 👟 " + p.speed.toFixed(1) + "</div>";
+          wrap.appendChild(div);
+        });
+      }
+      function updateTimer() {
+        var t = Math.max(0, Math.ceil(timeLeft));
+        var m = Math.floor(t / 60), s = t % 60;
+        var el = document.getElementById("timer");
+        el.textContent = m + ":" + (s < 10 ? "0" : "") + s;
+        el.classList.toggle("low", t <= 30 && state === "playing");
+      }
+
+      // ============ Atualização ============
+      function update(dt) {
+        if (state === "count") {
+          countT += dt;
+          var steps = ["3", "2", "1", "VAI!"];
+          var idx = Math.min(3, Math.floor(countT / 0.55));
+          if (idx !== countStep) {
+            countStep = idx;
+            countEl.textContent = steps[idx];
+            beep(idx === 3 ? 880 : 440, 0.12, "square", 0.12);
+          }
+          if (countT >= 0.55 * 4) {
+            countEl.hidden = true;
+            state = "playing";
+          }
+          return;
+        }
+        if (state !== "playing") return;
+
+        timeLeft -= dt;
+        updateTimer();
+        if (timeLeft <= 0) {
+          var alive = players.filter(function (p) { return p.alive; });
+          var names = alive.map(function (p) { return p.name; }).join(", ");
+          var humanAlive = alive.some(function (p) { return !p.bot; });
+          endMatch("⏱ Tempo esgotado!", "Sobreviventes: " + names + "." + (humanAlive ? " Você ficou de pé até o fim!" : ""), humanAlive && alive.length === 1);
+          return;
+        }
+
+        humanInput();
+        players.forEach(function (p) {
+          if (p.bot) botControl(p, dt);
+          moveEntity(p, dt);
+        });
+        pickupCheck();
+
+        for (var i = bombs.length - 1; i >= 0; i--) {
+          bombs[i].fuse -= dt;
+          if (bombs[i].fuse <= 0) {
+            var b = bombs.splice(i, 1)[0];
+            explode(b);
+          }
+        }
+        for (var j = flames.length - 1; j >= 0; j--) {
+          flames[j].t -= dt;
+          if (flames[j].t <= 0) flames.splice(j, 1);
+        }
+        killCheck();
+        checkEnd();
+      }
+
+      // ============ Desenho ============
+      function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function drawTile(c, r) {
+        var x = c * TILE, y = r * TILE, v = grid[r][c];
+        if (v === SOLID) {
+          ctx.fillStyle = "#8d97a8";
+          ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = "#aab4c4";
+          ctx.fillRect(x + 3, y + 3, TILE - 6, TILE - 6);
+          ctx.fillStyle = "#798394";
+          [[8, 8], [TILE - 8, 8], [8, TILE - 8], [TILE - 8, TILE - 8]].forEach(function (p) {
+            ctx.beginPath(); ctx.arc(x + p[0], y + p[1], 2.4, 0, Math.PI * 2); ctx.fill();
+          });
+        } else {
+          ctx.fillStyle = (c + r) % 2 === 0 ? "#69b84e" : "#5cab44";
+          ctx.fillRect(x, y, TILE, TILE);
+          if (v === BLOCK) {
+            ctx.fillStyle = "#c96a2e";
+            roundRect(x + 2, y + 2, TILE - 4, TILE - 4, 4); ctx.fill();
+            ctx.fillStyle = "#e0813f";
+            roundRect(x + 2, y + 2, TILE - 4, 12, 4); ctx.fill();
+            ctx.strokeStyle = "rgba(90,40,10,.55)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x + 2, y + 14); ctx.lineTo(x + TILE - 2, y + 14);
+            ctx.moveTo(x + 2, y + 27); ctx.lineTo(x + TILE - 2, y + 27);
+            ctx.moveTo(x + 20, y + 2); ctx.lineTo(x + 20, y + 14);
+            ctx.moveTo(x + 10, y + 14); ctx.lineTo(x + 10, y + 27);
+            ctx.moveTo(x + 30, y + 14); ctx.lineTo(x + 30, y + 27);
+            ctx.moveTo(x + 20, y + 27); ctx.lineTo(x + 20, y + TILE - 2);
+            ctx.stroke();
+          }
+        }
+      }
+
+      function drawPowerup(pu) {
+        var ctr = center(pu.c, pu.r);
+        var bob = Math.sin(performance.now() / 280) * 2;
+        ctx.save();
+        ctx.translate(ctr.x, ctr.y + bob);
+        ctx.fillStyle = "#fff";
+        roundRect(-13, -13, 26, 26, 7); ctx.fill();
+        ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.font = "16px sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(pu.type === "bomb" ? "💣" : pu.type === "fire" ? "🔥" : "👟", 0, 1);
+        ctx.restore();
+      }
+
+      function drawBomb(b, now) {
+        var ctr = center(b.c, b.r);
+        var urgent = b.fuse < 0.5;
+        var pulse = 1 + Math.sin(now / (urgent ? 40 : 110)) * 0.07;
+        ctx.save();
+        ctx.translate(ctr.x, ctr.y);
+        ctx.scale(pulse, pulse);
+        ctx.fillStyle = "rgba(0,0,0,.25)";
+        ctx.beginPath(); ctx.ellipse(0, 12, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = urgent && Math.floor(now / 90) % 2 === 0 ? "#d43a2e" : "#22242c";
+        ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,.5)";
+        ctx.beginPath(); ctx.arc(-4.5, -5, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#6b4a2a"; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(2, -12); ctx.quadraticCurveTo(6, -18, 10, -16); ctx.stroke();
+        ctx.fillStyle = "#ffb52e";
+        ctx.beginPath(); ctx.arc(11, -16, 2.6 + Math.random() * 1.4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawFlames(now) {
+        flames.forEach(function (f) {
+          var a = Math.min(1, f.t / 0.18);
+          f.cells.forEach(function (cl) {
+            var ctr = center(cl.c, cl.r);
+            var flick = 0.82 + Math.random() * 0.18;
+            ctx.save();
+            ctx.translate(ctr.x, ctr.y);
+            ctx.globalAlpha = a;
+            ctx.fillStyle = "#ff7a1a";
+            var w = TILE * flick, h = TILE * flick;
+            if (cl.dir === "h") h = TILE * 0.72 * flick;
+            if (cl.dir === "v") w = TILE * 0.72 * flick;
+            roundRect(-w / 2, -h / 2, w, h, 9); ctx.fill();
+            ctx.fillStyle = "#ffc61a";
+            var w2 = w * 0.62, h2 = h * 0.62;
+            roundRect(-w2 / 2, -h2 / 2, w2, h2, 7); ctx.fill();
+            ctx.fillStyle = "#fff3b0";
+            var w3 = w * 0.3, h3 = h * 0.3;
+            roundRect(-w3 / 2, -h3 / 2, w3, h3, 5); ctx.fill();
+            ctx.restore();
+          });
+        });
+      }
+
+      function drawPlayer(p, now) {
+        if (!p.alive) return;
+        var bob = p.moving ? Math.abs(Math.sin(p.walk)) * 3 : 0;
+        ctx.save();
+        ctx.translate(p.x, p.y - bob);
+        // sombra
+        ctx.fillStyle = "rgba(0,0,0,.28)";
+        ctx.beginPath(); ctx.ellipse(0, 15 + bob, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+        // pés
+        ctx.fillStyle = p.dark;
+        var step = p.moving ? Math.sin(p.walk) * 4 : 0;
+        roundRect(-11 + step, 9, 9, 6, 3); ctx.fill();
+        roundRect(2 - step, 9, 9, 6, 3); ctx.fill();
+        // corpo
+        ctx.fillStyle = p.color;
+        roundRect(-13, -8, 26, 20, 8); ctx.fill();
+        // cabeça / capacete
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(0, -12, 12.5, 0, Math.PI * 2); ctx.fill();
+        // antena
+        ctx.strokeStyle = p.dark; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(0, -29); ctx.stroke();
+        ctx.fillStyle = "#ffd83d";
+        ctx.beginPath(); ctx.arc(0, -31, 3.2, 0, Math.PI * 2); ctx.fill();
+        // rosto
+        ctx.fillStyle = "#fdf3e3";
+        roundRect(-8.5, -18, 17, 12, 5); ctx.fill();
+        var ex = p.face === "left" ? -2.5 : p.face === "right" ? 2.5 : 0;
+        var ey = p.face === "up" ? -1.5 : p.face === "down" ? 1.5 : 0;
+        ctx.fillStyle = "#22242c";
+        ctx.beginPath(); ctx.arc(-3.6 + ex, -12 + ey, 1.9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(3.6 + ex, -12 + ey, 1.9, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(now) {
+        ctx.save();
+        if (shake > 0) {
+          ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+          shake *= 0.85;
+          if (shake < 0.3) shake = 0;
+        }
+        for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) drawTile(c, r);
+        powerups.forEach(drawPowerup);
+        bombs.forEach(function (b) { drawBomb(b, now); });
+        drawFlames(now);
+        var sorted = players.slice().sort(function (a, b) { return a.y - b.y; });
+        sorted.forEach(function (p) { drawPlayer(p, now); });
+        ctx.restore();
+      }
+
+      function loop(ts) {
+        var dt = Math.min(0.033, (ts - lastTs) / 1000 || 0);
+        lastTs = ts;
+        update(dt);
+        draw(ts);
+        requestAnimationFrame(loop);
+      }
+
+      buildArena();
+      requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>
