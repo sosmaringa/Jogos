@@ -194,11 +194,15 @@
             <p>Terminando a Fase 3-1, você libera a <b>Fase 4-1 — Reino do Gelo</b>: neve, <b>gelo
                escorregadio</b> e as novas <b>Tartarugas</b> — pule nelas para virar casco, e o casco
                desliza pelo gelo derrubando os outros inimigos!</p>
+            <p>Terminando a Fase 4-1, você libera a <b>Fase 5-1 — Selva Selvagem</b>: a fase mais
+               difícil do jogo! Enxames de <b>abelhas</b> voando, <b>rios cheios de crocodilos</b>
+               que pulam da água e saltos apertados entre plataformas — cair no rio tira uma vida!</p>
             <div class="level-select" role="group" aria-label="Escolha a fase">
               <button class="lvl-btn selected" id="btnLvl1" type="button">FASE 1-1<small>Vale Verde</small></button>
               <button class="lvl-btn" id="btnLvl2" type="button" disabled>FASE 2-1<small>Caverna dos Cristais — bloqueada</small></button>
               <button class="lvl-btn" id="btnLvl3" type="button" disabled>FASE 3-1<small>Reino da Lava — bloqueada</small></button>
               <button class="lvl-btn" id="btnLvl4" type="button" disabled>FASE 4-1<small>Reino do Gelo — bloqueada</small></button>
+              <button class="lvl-btn" id="btnLvl5" type="button" disabled>FASE 5-1<small>Selva Selvagem — bloqueada</small></button>
             </div>
             <button class="big-btn" id="btnStart" type="button">▶ JOGAR</button>
             <button class="big-btn multi" id="btnMulti" type="button">2 JOGADORES — MULTIPLAYER</button>
@@ -232,6 +236,7 @@
               <button class="lvl-btn" id="mpLvl2" type="button" disabled>FASE 2-1<small>Caverna dos Cristais — bloqueada</small></button>
               <button class="lvl-btn" id="mpLvl3" type="button" disabled>FASE 3-1<small>Reino da Lava — bloqueada</small></button>
               <button class="lvl-btn" id="mpLvl4" type="button" disabled>FASE 4-1<small>Reino do Gelo — bloqueada</small></button>
+              <button class="lvl-btn" id="mpLvl5" type="button" disabled>FASE 5-1<small>Selva Selvagem — bloqueada</small></button>
             </div>
             <div class="mp-box">
               <h3>Jogador 1 — criar a sala (aparelho do Lino)</h3>
@@ -275,7 +280,10 @@
          cair nela tira uma vida, e as <b>bolas de fogo</b> que pulam da lava não podem ser pisadas —
          desvie ou pule por cima delas! Na <b>Fase 4-1</b>, o chão de <b>gelo escorrega</b> — ande com
          cuidado! Pule nas <b>Tartarugas</b> para virar casco: o casco desliza e derruba os outros
-         inimigos, mas cuidado para ele não voltar em você! Boa sorte, explorador!</p>
+         inimigos, mas cuidado para ele não voltar em você! Na <b>Fase 5-1</b>, a <b>Selva
+         Selvagem</b> é a fase mais difícil: enxames de <b>abelhas</b> perseguem você, os
+         <b>rios</b> têm <b>crocodilos</b> que pulam da água, e cair no rio tira uma vida!
+         Use o pulo duplo nos saltos mais apertados. Boa sorte, explorador!</p>
     </div>
 
     <script>
@@ -288,6 +296,7 @@
       var LEVEL_TILES = 172;
       var GROUND_TOP = 11; // linha (tile) onde começa o chão
       var LAVA_TOP = 466; // superfície da lava (fase 3), em pixels
+      var RIVER_TOP = 466; // superfície do rio (fase 5), em pixels
 
       var hudCoins = document.getElementById("hudCoins");
       var hudScore = document.getElementById("hudScore");
@@ -336,6 +345,7 @@
         if (name === "kick")  tone(300, 0.1, "square", 0.1, 700);
         if (name === "fire")  tone(170, 0.28, "sawtooth", 0.07, 760);
         if (name === "lava")  { tone(420, 0.5, "sawtooth", 0.12, 46); tone(210, 0.62, "triangle", 0.12, 38, 0.05); }
+        if (name === "splash") { tone(300, 0.3, "sine", 0.12, 70); tone(180, 0.4, "triangle", 0.1, 50, 0.05); }
       }
 
       // ---------- Estado do jogo ----------
@@ -345,6 +355,7 @@
       var grid = new Map();
       var coins = [], enemies = [], particles = [], popups = [], items = [];
       var lavas = [], fireballs = []; // trechos de lava e bolas de fogo (fase 3)
+      var rivers = [], crocs = []; // rios e crocodilos (fase 5)
       var bounce = new Map(); // "x,y" -> tempo inicial do quique do bloco
       var flagAnim = 0, clearTimer = 0, deathTimer = 0;
       var checkpointX = 2 * TILE;
@@ -383,6 +394,12 @@
       function addSpiky(tx) { enemies.push({ type: "espinho", x: tx * TILE + 4, y: (GROUND_TOP - 1) * TILE + 12, w: 32, h: 24, vx: -58, vy: 0, alive: true, squash: 0, anim: Math.random() * 6 }); }
       function addFlyer(tx, ty) { enemies.push({ type: "voador", x: tx * TILE + 4, y: ty * TILE, baseY: ty * TILE, homeX: tx * TILE + 4, w: 32, h: 24, vx: -72, vy: 0, alive: true, squash: 0, anim: Math.random() * 6, ph: Math.random() * 6 }); }
       function addTurtle(tx) { enemies.push({ type: "tartaruga", x: tx * TILE + 4, y: (GROUND_TOP - 1) * TILE + 12, w: 32, h: 26, vx: -32, vy: 0, alive: true, squash: 0, anim: Math.random() * 6, shell: false }); }
+      function addBee(tx, ty, range) { enemies.push({ type: "abelha", x: tx * TILE + 5, y: ty * TILE, baseY: ty * TILE, homeX: tx * TILE + 5, range: range || 150, w: 30, h: 22, vx: (Math.random() < 0.5 ? -115 : 115), vy: 0, alive: true, squash: 0, anim: Math.random() * 6, ph: Math.random() * 6 }); }
+      function addCroc(x0, x1) {
+        // Crocodilo nadando num trecho de rio: vai e volta e de vez em quando pula para fora da água
+        crocs.push({ x: x0 * TILE + 8, y: RIVER_TOP - 12, w: 48, h: 22, vx: 55 + Math.random() * 25, vy: 0,
+                     x0: x0 * TILE, x1: (x1 + 1) * TILE - 48, leap: 1.2 + Math.random() * 2.2, inWater: true, anim: Math.random() * 6 });
+      }
       function addFireball(tx, power) {
         // Bola de fogo da lava: espera escondida, pula bem alto e cai de volta na lava
         fireballs.push({ x: tx * TILE + 7, y: LAVA_TOP - 8, w: 26, h: 26, vy: 0,
@@ -392,12 +409,12 @@
       var FLAG_TILE = 152;
       var CHECK_TILE = 80, FORT_TILE = 160, TIME_START = 300, THEME = "day", CAVE = null;
       var LEVEL_NAME = "FASE 1-1";
-      var currentLevel = 1, selectedLevel = 1, unlocked = TEST_MODE ? 4 : 1;
+      var currentLevel = 1, selectedLevel = 1, unlocked = TEST_MODE ? 5 : 1;
       function buildLevel1() {
         LEVEL_TILES = 172; FLAG_TILE = 152; CHECK_TILE = 80; FORT_TILE = 160; TIME_START = 300;
         THEME = "day"; CAVE = null; LEVEL_NAME = "FASE 1-1";
         grid = new Map(); coins = []; enemies = []; particles = []; popups = []; items = []; bounce = new Map();
-        lavas = []; fireballs = [];
+        lavas = []; fireballs = []; rivers = []; crocs = [];
         var pits = [[41,42],[60,62],[85,88],[110,112]];
         function inPit(x) { for (var i = 0; i < pits.length; i++) if (x >= pits[i][0] && x <= pits[i][1]) return true; return false; }
         for (var x = 0; x < LEVEL_TILES; x++) {
@@ -447,7 +464,7 @@
         LEVEL_TILES = 220; FLAG_TILE = 204; CHECK_TILE = 105; FORT_TILE = 213; TIME_START = 400;
         THEME = "sunset"; CAVE = { from: 70, to: 140 }; LEVEL_NAME = "FASE 2-1";
         grid = new Map(); coins = []; enemies = []; particles = []; popups = []; items = []; bounce = new Map();
-        lavas = []; fireballs = [];
+        lavas = []; fireballs = []; rivers = []; crocs = [];
         var pits = [[38,39],[96,98],[150,152],[178,179]];
         function inPit(x) { for (var i = 0; i < pits.length; i++) if (x >= pits[i][0] && x <= pits[i][1]) return true; return false; }
         for (var x = 0; x < LEVEL_TILES; x++) {
@@ -519,7 +536,7 @@
           { x0: 30, x1: 34 }, { x0: 55, x1: 61 }, { x0: 82, x1: 88 },
           { x0: 115, x1: 121 }, { x0: 145, x1: 151 }, { x0: 175, x1: 182 }, { x0: 198, x1: 204 }
         ];
-        fireballs = [];
+        fireballs = []; rivers = []; crocs = [];
         function inLava(x) { for (var i = 0; i < lavas.length; i++) if (x >= lavas[i].x0 && x <= lavas[i].x1) return true; return false; }
         for (var x = 0; x < LEVEL_TILES; x++) {
           if (!inLava(x)) { setT(x, 11, "ashground"); setT(x, 12, "rock"); }
@@ -579,7 +596,7 @@
         LEVEL_TILES = 240; FLAG_TILE = 224; CHECK_TILE = 115; FORT_TILE = 232; TIME_START = 400;
         THEME = "ice"; CAVE = null; LEVEL_NAME = "FASE 4-1";
         grid = new Map(); coins = []; enemies = []; particles = []; popups = []; items = []; bounce = new Map();
-        lavas = []; fireballs = [];
+        lavas = []; fireballs = []; rivers = []; crocs = [];
         // Seis buracos no gelo
         var pits = [[40,41],[62,64],[95,97],[128,130],[158,160],[185,187]];
         function inPit(x) { for (var i = 0; i < pits.length; i++) if (x >= pits[i][0] && x <= pits[i][1]) return true; return false; }
@@ -639,7 +656,100 @@
         addSpiky(38); addSpiky(78); addSpiky(108); addSpiky(134); addSpiky(162); addSpiky(198);
         addFlyer(88, 5); addFlyer(150, 5); addFlyer(214, 6);
       }
-      function buildLevel(n) { if (n === 4) buildLevel4(); else if (n === 3) buildLevel3(); else if (n === 2) buildLevel2(); else buildLevel1(); }
+      // ---------- Fase 5-1: Selva Selvagem (a fase mais difícil: abelhas, rios e crocodilos) ----------
+      function buildLevel5() {
+        LEVEL_TILES = 260; FLAG_TILE = 244; CHECK_TILE = 125; FORT_TILE = 252; TIME_START = 400;
+        THEME = "jungle"; CAVE = null; LEVEL_NAME = "FASE 5-1";
+        grid = new Map(); coins = []; enemies = []; particles = []; popups = []; items = []; bounce = new Map();
+        lavas = []; fireballs = []; rivers = []; crocs = [];
+        // Quatro rios cheios de crocodilos e quatro buracos secos
+        rivers = [
+          { x0: 34, x1: 38 }, { x0: 78, x1: 84 }, { x0: 130, x1: 137 }, { x0: 188, x1: 195 }
+        ];
+        var pits = [[58,60],[105,107],[165,167],[215,217]];
+        function inRiver(x) { for (var i = 0; i < rivers.length; i++) if (x >= rivers[i].x0 && x <= rivers[i].x1) return true; return false; }
+        function inPit(x) { for (var i = 0; i < pits.length; i++) if (x >= pits[i][0] && x <= pits[i][1]) return true; return false; }
+        for (var x = 0; x < LEVEL_TILES; x++) {
+          if (!inRiver(x) && !inPit(x)) { setT(x, 11, "jungleground"); setT(x, 12, "ground"); }
+        }
+        // Plataformas de madeira estreitas sobre os rios e os buracos
+        [[35,8],[37,8],[59,8],[79,8],[81,7],[83,8],[106,8],[131,8],[133,7],[135,8],[166,8],[189,8],[191,7],[193,8],[216,8]]
+          .forEach(function (pl) { setT(pl[0], pl[1], "wood"); });
+        // --- Trecho A: entrada da selva ---
+        setT(8, 7, "question"); setT(9, 7, "brick"); setT(10, 7, "power"); setT(11, 7, "brick"); setT(12, 7, "question");
+        setT(10, 3, "question");
+        pipe(17, 2); pipe(24, 3);
+        addCoin(4, 9); addCoin(5, 8); addCoin(6, 9);
+        coinRow(19, 21, 8); coinRow(26, 28, 7);
+        // --- Trecho B: escadaria de pedra ---
+        setT(42, 7, "question"); setT(44, 7, "power");
+        setT(47, 7, "brick"); setT(48, 7, "question"); setT(49, 7, "brick");
+        coinRow(40, 42, 8);
+        column(52, 1); column(53, 2); column(54, 3); column(55, 3); column(56, 2); column(57, 1);
+        addCoin(54, 6); addCoin(55, 6);
+        coinRow(58, 60, 6);
+        // --- Trecho C: enxame na clareira ---
+        setT(64, 7, "question"); setT(68, 7, "question"); setT(72, 7, "power");
+        setT(66, 7, "wood"); setT(70, 6, "wood"); setT(74, 7, "wood");
+        coinRow(62, 64, 8); coinRow(66, 67, 5); coinRow(74, 76, 8);
+        coinRow(80, 82, 5);
+        // --- Trecho D: canos e espinhos ---
+        pipe(88, 2); pipe(94, 3);
+        setT(90, 7, "brick"); setT(91, 7, "question"); setT(92, 7, "brick");
+        setT(97, 7, "question"); setT(99, 7, "power");
+        coinRow(86, 87, 8); coinRow(96, 98, 6);
+        coinRow(105, 107, 6);
+        // --- Trecho E: plataformas altas antes do marco (abelha + espinho juntos) ---
+        setT(110, 7, "wood"); setT(113, 6, "wood"); setT(116, 7, "wood"); setT(119, 6, "wood"); setT(122, 7, "wood");
+        setT(114, 3, "question");
+        coinRow(110, 112, 5); coinRow(116, 118, 5);
+        coinRow(132, 135, 5);
+        // --- Trecho F: pirâmide de pedra ---
+        setT(140, 7, "question"); setT(143, 7, "power");
+        setT(153, 7, "question"); setT(157, 7, "brick"); setT(158, 7, "question"); setT(159, 7, "brick");
+        coinRow(138, 140, 8); coinRow(154, 156, 8);
+        column(145, 1); column(146, 2); column(147, 3); column(148, 3); column(149, 2); column(150, 1);
+        addCoin(147, 6); addCoin(148, 6);
+        coinRow(165, 167, 6);
+        // --- Trecho G: segundo enxame ---
+        pipe(172, 2); pipe(178, 3);
+        setT(174, 7, "question"); setT(182, 7, "power"); setT(184, 7, "question");
+        coinRow(170, 171, 8); coinRow(176, 177, 6);
+        coinRow(190, 193, 5);
+        // --- Trecho H: a provação final (abelhas e espinhos em plataformas estreitas) ---
+        setT(198, 7, "wood"); setT(201, 6, "wood"); setT(204, 7, "wood"); setT(207, 6, "wood"); setT(210, 7, "wood");
+        setT(200, 7, "brick"); setT(205, 7, "question"); setT(209, 7, "power");
+        coinRow(197, 199, 8); coinRow(202, 203, 5); coinRow(206, 208, 5);
+        coinRow(215, 217, 6);
+        // --- Reta final ---
+        setT(220, 7, "question"); setT(224, 7, "power");
+        setT(228, 7, "brick"); setT(229, 7, "question"); setT(230, 7, "brick");
+        coinRow(219, 221, 8); coinRow(226, 227, 6); coinRow(238, 240, 4);
+        stairsUp(235, 8);
+        setT(FLAG_TILE, 10, "hard"); // base da bandeira da fase 5
+        // Crocodilos: dois em cada rio
+        addCroc(34, 38); addCroc(34, 38);
+        addCroc(78, 84); addCroc(78, 84);
+        addCroc(130, 137); addCroc(130, 137);
+        addCroc(188, 195); addCroc(188, 195);
+        // Abelhas: enxames espalhados pela selva inteira (o inimigo principal da fase)
+        addBee(20, 5, 120); addBee(26, 6, 120);
+        addBee(46, 5, 100);
+        addBee(66, 5, 80); addBee(68, 4, 80); addBee(67, 6, 80);
+        addBee(80, 5, 90);
+        addBee(90, 5, 110); addBee(98, 4, 110);
+        addBee(112, 4, 70); addBee(115, 5, 70); addBee(118, 4, 70);
+        addBee(132, 5, 90);
+        addBee(146, 5, 100); addBee(156, 4, 100);
+        addBee(174, 5, 80); addBee(176, 4, 80); addBee(175, 6, 80);
+        addBee(190, 5, 90);
+        addBee(200, 5, 70); addBee(203, 4, 70); addBee(206, 5, 70);
+        addBee(234, 5, 90);
+        // Gosmas e Espinhudos completando a selva
+        [14, 21, 27, 43, 50, 63, 73, 87, 93, 101, 126, 142, 152, 160, 170, 186, 198, 212, 222, 236].forEach(addEnemy);
+        addSpiky(31); addSpiky(56); addSpiky(70); addSpiky(95); addSpiky(102); addSpiky(111); addSpiky(121); addSpiky(155); addSpiky(173); addSpiky(183); addSpiky(202); addSpiky(208); addSpiky(240);
+      }
+      function buildLevel(n) { if (n === 5) buildLevel5(); else if (n === 4) buildLevel4(); else if (n === 3) buildLevel3(); else if (n === 2) buildLevel2(); else buildLevel1(); }
 
       // ---------- Física e colisão ----------
       function collideMove(e, dt, opts) {
@@ -792,6 +902,17 @@
             return;
           }
         }
+        // Rio (fase 5): cair no rio custa uma vida — e os crocodilos moram nele
+        for (var ri = 0; ri < rivers.length; ri++) {
+          var rseg = rivers[ri];
+          if (p.x + p.w > rseg.x0 * TILE + 6 && p.x < (rseg.x1 + 1) * TILE - 6 && p.y + p.h >= RIVER_TOP + 2) {
+            burst(p.x + p.w / 2, RIVER_TOP, "#42a5f5", 14, 210);
+            burst(p.x + p.w / 2, RIVER_TOP, "#ffffff", 8, 150);
+            sfx("splash");
+            startDeath(true);
+            return;
+          }
+        }
         // Bandeira!
         var poleX = FLAG_TILE * TILE + 17;
         if (p.x + p.w >= poleX) startClear();
@@ -839,6 +960,16 @@
           if (!e.alive) { if (e.squash > 0) e.squash -= dt; return; }
           if (Math.abs(e.x - player.x) > 1050 && !(player2 && Math.abs(e.x - player2.x) <= 1050)) return;
           e.anim += dt;
+          if (e.type === "abelha") {
+            // Abelha da selva: voa rápido em zigue-zague e persegue o jogador de leve
+            e.x += e.vx * dt;
+            if (e.x < e.homeX - e.range) { e.x = e.homeX - e.range; e.vx = Math.abs(e.vx); }
+            if (e.x > e.homeX + e.range) { e.x = e.homeX + e.range; e.vx = -Math.abs(e.vx); }
+            var pdx = player.x - e.x;
+            if (Math.abs(pdx) < 260) e.vx = (pdx >= 0 ? 115 : -115); // perto do jogador, voa na direção dele
+            e.y = e.baseY + Math.sin(e.anim * 5.5 + e.ph) * 30 + Math.sin(e.anim * 2.1 + e.ph * 2) * 10;
+            return;
+          }
           if (e.type === "voador") {
             // Zumbidor: voa para lá e para cá, subindo e descendo em onda
             e.x += e.vx * dt;
@@ -893,6 +1024,50 @@
           if (fb.wait > 0) continue; // escondida dentro da lava
           // Bola de fogo não pode ser pisada: qualquer toque machuca
           if (overlap(p, { x: fb.x + 3, y: fb.y + 3, w: fb.w - 6, h: fb.h - 6 })) { hurtPlayer(); return; }
+        }
+      }
+      // ---------- Crocodilos dos rios (fase 5) ----------
+      function updateCrocs(dt) {
+        crocs.forEach(function (c) {
+          if (Math.abs(c.x - player.x) > 1100 && !(player2 && Math.abs(c.x - player2.x) <= 1100)) return;
+          c.anim += dt;
+          if (c.inWater) {
+            // Nadando de um lado para o outro dentro do rio
+            c.x += c.vx * dt;
+            if (c.x <= c.x0) { c.x = c.x0; c.vx = Math.abs(c.vx); }
+            if (c.x >= c.x1) { c.x = c.x1; c.vx = -Math.abs(c.vx); }
+            c.y = RIVER_TOP - 12;
+            c.leap -= dt;
+            if (c.leap <= 0) { c.vy = -950; c.inWater = false; sfx("splash"); }
+          } else {
+            // Pulando para fora da água em arco, tentando morder quem passa
+            c.vy += 2350 * dt; if (c.vy > 1000) c.vy = 1000;
+            c.y += c.vy * dt;
+            if (c.vy > 0 && c.y >= RIVER_TOP - 12) {
+              c.y = RIVER_TOP - 12; c.vy = 0; c.inWater = true;
+              c.leap = 1.4 + Math.random() * 2.4;
+              burst(c.x + 24, RIVER_TOP, "#42a5f5", 6, 120);
+              burst(c.x + 24, RIVER_TOP, "#ffffff", 4, 90);
+            }
+          }
+        });
+      }
+      function checkCrocTouch() {
+        if (state !== "playing") return;
+        var p = player;
+        for (var i = 0; i < crocs.length; i++) {
+          var c = crocs[i];
+          if (Math.abs(c.x - p.x) > 900) continue;
+          // Crocodilo não pode ser pisado: qualquer toque machuca — desvie ou pule por cima
+          if (overlap(p, { x: c.x + 4, y: c.y + 4, w: c.w - 8, h: c.h - 6 })) { hurtPlayer(); return; }
+        }
+      }
+      function checkCrocTouchP(p) {
+        if (state !== "playing") return;
+        for (var i = 0; i < crocs.length; i++) {
+          var c = crocs[i];
+          if (Math.abs(c.x - p.x) > 900) continue;
+          if (overlap(p, { x: c.x + 4, y: c.y + 4, w: c.w - 8, h: c.h - 6 })) { hurtPlayerP(p); return; }
         }
       }
       function checkEnemyTouch() {
@@ -981,14 +1156,16 @@
         if (currentLevel === 1) unlocked = Math.max(unlocked, 2);
         if (currentLevel === 2) unlocked = 3;
         if (currentLevel === 3) unlocked = 4;
+        if (currentLevel === 4) unlocked = 5;
         var extra = "";
         if (currentLevel === 1) extra = "<br /><b>Você desbloqueou a Fase 2-1: a Caverna dos Cristais!</b>";
         else if (currentLevel === 2) extra = "<br /><b>Você desbloqueou a Fase 3-1: o Reino da Lava!</b>";
         else if (currentLevel === 3) extra = "<br /><b>Você desbloqueou a Fase 4-1: o Reino do Gelo!</b>";
-        else extra = "<br /><b>Você completou as quatro fases do Mundo do Salto!</b>";
+        else if (currentLevel === 4) extra = "<br /><b>Você desbloqueou a Fase 5-1: a Selva Selvagem — a fase mais difícil!</b>";
+        else extra = "<br /><b>Você completou as cinco fases do Mundo do Salto!</b>";
         endText.innerHTML = "O Lino alcançou a bandeira!<br />Pontos: <b>" + score + "</b> (bônus de tempo: " + bonus + ")<br />Moedas: <b>" + coinCount + "</b> · Vidas restantes: <b>" + lives + "</b>" + extra;
-        btnNext.hidden = currentLevel >= 4;
-        btnNext.textContent = currentLevel === 1 ? "FASE 2-1 ▶" : (currentLevel === 2 ? "FASE 3-1 ▶" : "FASE 4-1 ▶");
+        btnNext.hidden = currentLevel >= 5;
+        btnNext.textContent = currentLevel === 1 ? "FASE 2-1 ▶" : (currentLevel === 2 ? "FASE 3-1 ▶" : (currentLevel === 3 ? "FASE 4-1 ▶" : "FASE 5-1 ▶"));
         updateHUD(); updateLevelButtons();
       }
       function stepClear(dt) {
@@ -1002,7 +1179,7 @@
         if (p.vx > 0) p.dir = 1;
         collideMove(p, dt, null);
         if (Math.random() < dt * 6) burst(FLAG_TILE * TILE + 20 + (Math.random() - 0.5) * 130, 90 + Math.random() * 120, ["#ffd54f", "#66bb6a", "#42a5f5", "#ef5350"][Math.floor(Math.random() * 4)], 4, 130);
-        if (clearTimer > 1.9) { state = "won"; endTitle.textContent = currentLevel === 4 ? "🎉 Você zerou o Mundo do Salto!" : (currentLevel === 3 ? "🎉 Fase 3-1 completa!" : (currentLevel === 2 ? "🎉 Fase 2-1 completa!" : "🎉 Fase 1-1 completa!")); ovEnd.hidden = false; }
+        if (clearTimer > 1.9) { state = "won"; endTitle.textContent = currentLevel === 5 ? "🎉 Você zerou o Mundo do Salto!" : (currentLevel === 4 ? "🎉 Fase 4-1 completa!" : (currentLevel === 3 ? "🎉 Fase 3-1 completa!" : (currentLevel === 2 ? "🎉 Fase 2-1 completa!" : "🎉 Fase 1-1 completa!"))); ovEnd.hidden = false; }
       }
       function stepDying(dt) {
         deathTimer += dt;
@@ -1018,16 +1195,21 @@
         if (state !== "playing") return;
         updateEnemies(dt);
         updateFireballs(dt);
+        updateCrocs(dt);
         updateItems(dt);
         checkCoins();
         checkEnemyTouch();
         checkFireballTouch();
+        checkCrocTouch();
         // Brasas subindo no ar quente do vulcão (fase 3)
         if (currentLevel === 3 && Math.random() < dt * 9)
           particles.push({ x: camX + Math.random() * VIEW_W, y: VIEW_H - 14, vx: (Math.random() - 0.5) * 16, vy: -34 - Math.random() * 46, life: 1.1, max: 1.1, color: Math.random() < 0.5 ? "#ff9800" : "#ffd54f", size: 2 + Math.random() * 2.5, grav: -24, type: "dot" });
         // Flocos de neve caindo no Reino do Gelo (fase 4)
         if (currentLevel === 4 && Math.random() < dt * 26)
           particles.push({ x: camX + Math.random() * VIEW_W, y: -8, vx: -18 - Math.random() * 22, vy: 42 + Math.random() * 44, life: 9, max: 9, color: "#ffffff", size: 2 + Math.random() * 3, grav: 0, type: "dot" });
+        // Folhas caindo na Selva Selvagem (fase 5)
+        if (currentLevel === 5 && Math.random() < dt * 20)
+          particles.push({ x: camX + Math.random() * VIEW_W, y: -8, vx: -14 - Math.random() * 26, vy: 30 + Math.random() * 34, life: 9, max: 9, color: Math.random() < 0.5 ? "#66bb6a" : "#9ccc65", size: 2 + Math.random() * 3, grav: 0, type: "dot" });
         timeAcc += dt;
         while (timeAcc >= 1) {
           timeAcc -= 1; timeLeft--;
@@ -1152,11 +1334,59 @@
           rect(bx - 3, by - 8, 6, 8, "#4e342e");
         }
       }
+      function drawJungleBackground() {
+        var g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+        g.addColorStop(0, "#0d3311"); g.addColorStop(0.55, "#1b5e20"); g.addColorStop(1, "#33691e");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+        // Raios de sol passando entre as folhas
+        ctx.fillStyle = "rgba(255,244,180,0.10)";
+        for (var r = 0; r < 5; r++) {
+          var rx = ((r * 260 + 140 - camX * 0.12) % (VIEW_W + 300) + VIEW_W + 300) % (VIEW_W + 300) - 150;
+          ctx.beginPath(); ctx.moveTo(rx, 0); ctx.lineTo(rx + 46, 0); ctx.lineTo(rx + 150, VIEW_H); ctx.lineTo(rx + 60, VIEW_H); ctx.closePath(); ctx.fill();
+        }
+        // Árvores gigantes com copas densas (parallax)
+        for (var t = 0; t < 10; t++) {
+          var tx = t * 420 + rnd(t * 7) * 140 - camX * 0.35;
+          tx = ((tx % 2400) + 2400) % 2400 - 300;
+          ctx.fillStyle = "#3e2723";
+          rect(tx - 9, 150, 18, GROUND_TOP * TILE - 150, "#3e2723");
+          ctx.fillStyle = "#1b5e20";
+          ctx.beginPath(); ctx.arc(tx, 130, 74, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(tx - 52, 158, 52, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(tx + 52, 158, 52, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#2e7d32";
+          ctx.beginPath(); ctx.arc(tx - 18, 108, 40, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(tx + 26, 120, 34, 0, Math.PI * 2); ctx.fill();
+        }
+        // Cipós pendurados
+        ctx.strokeStyle = "#33691e"; ctx.lineWidth = 4;
+        for (var v = 0; v < 14; v++) {
+          var vx = v * 230 + rnd(v * 11) * 90 - camX * 0.6;
+          vx = ((vx % 2200) + 2200) % 2200 - 200;
+          var vl = 60 + rnd(v * 5) * 90;
+          ctx.beginPath(); ctx.moveTo(vx, 0); ctx.quadraticCurveTo(vx + 14, vl / 2, vx - 6, vl); ctx.stroke();
+          ctx.fillStyle = "#558b2f";
+          ctx.beginPath(); ctx.ellipse(vx - 6, vl, 9, 5, 0.4, 0, Math.PI * 2); ctx.fill();
+        }
+        // Arbustos densos no chão
+        for (var b = 0; b < 22; b++) {
+          var bx = b * 300 + rnd(b * 13) * 120 - camX * 0.8;
+          bx = ((bx % (LEVEL_TILES * TILE * 0.8 + 700)) + LEVEL_TILES * TILE * 0.8 + 700) % (LEVEL_TILES * TILE * 0.8 + 700) - 160;
+          ctx.fillStyle = "#1b5e20";
+          ctx.beginPath();
+          ctx.ellipse(bx, GROUND_TOP * TILE - 2, 30, 15, 0, Math.PI, Math.PI * 2);
+          ctx.ellipse(bx + 22, GROUND_TOP * TILE - 2, 20, 11, 0, Math.PI, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#43a047";
+          ctx.beginPath(); ctx.ellipse(bx + 8, GROUND_TOP * TILE - 10, 10, 6, 0, Math.PI, Math.PI * 2); ctx.fill();
+        }
+      }
       function drawBackground() {
         var midTile = Math.floor((camX + VIEW_W / 2) / TILE);
         if (CAVE && midTile >= CAVE.from && midTile <= CAVE.to) { drawCaveBackground(); return; }
         if (THEME === "volcano") { drawVolcanoBackground(); return; }
         if (THEME === "ice") { drawIceBackground(); return; }
+        if (THEME === "jungle") { drawJungleBackground(); return; }
         var g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
         if (THEME === "sunset") { g.addColorStop(0, "#e2703a"); g.addColorStop(0.55, "#f2a65a"); g.addColorStop(1, "#ffe3ae"); }
         else { g.addColorStop(0, "#4aa8ec"); g.addColorStop(0.7, "#8ecdf7"); g.addColorStop(1, "#c8ecff"); }
@@ -1273,6 +1503,24 @@
           rect(sx + 3, sy + 3, TILE - 6, 4, "#ffffff");
           rect(sx + 6, sy + 10, 5, 14, "rgba(255,255,255,0.7)");
           rect(sx, sy, TILE, 2, "#7fb8d8"); rect(sx, sy + TILE - 2, TILE, 2, "#7fb8d8");
+        } else if (t === "jungleground") {
+          // Chão de terra da selva, com grama e folhinhas
+          rect(sx, sy, TILE, TILE, "#6d4c41");
+          rect(sx + 5, sy + 18, 7, 5, "#4e342e"); rect(sx + 24, sy + 27, 8, 5, "#4e342e"); rect(sx + 14, sy + 33, 5, 4, "#4e342e");
+          if (!tileAt(tx, ty - 1)) {
+            rect(sx, sy, TILE, 15, "#2e7d32");
+            rect(sx, sy, TILE, 5, "#66bb6a");
+            rect(sx + 6, sy + 3, 3, 7, "#1b5e20"); rect(sx + 27, sy + 2, 3, 8, "#1b5e20");
+            rect(sx + 16, sy + 8, 4, 4, "#9ccc65");
+          }
+        } else if (t === "wood") {
+          // Plataforma de madeira da selva (tronco)
+          rect(sx, sy, TILE, TILE, "#8d6e63");
+          rect(sx + 3, sy + 3, TILE - 6, TILE - 6, "#a1887f");
+          rect(sx + 3, sy + 3, TILE - 6, 4, "#d7ccc8");
+          rect(sx, sy + 18, TILE, 3, "#5d4037");
+          rect(sx + 8, sy + 6, 4, 4, "#5d4037"); rect(sx + 28, sy + 26, 4, 4, "#5d4037");
+          rect(sx, sy, TILE, 2, "#6d4c41"); rect(sx, sy + TILE - 2, TILE, 2, "#6d4c41");
         } else if (t === "pipeTL" || t === "pipeTR" || t === "pipeL" || t === "pipeR") {
           var top = (t === "pipeTL" || t === "pipeTR"), left = (t === "pipeTL" || t === "pipeL");
           var ex = top ? 3 : 0;
@@ -1304,7 +1552,7 @@
         ctx.fillStyle = "#ffd54f"; ctx.beginPath(); ctx.arc(poleX, top - 6, 8, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#f9a825"; ctx.beginPath(); ctx.arc(poleX, top - 6, 5, 0, Math.PI * 2); ctx.fill();
         var fy = top + 14 + flagAnim * (bottom - top - 66);
-        ctx.fillStyle = currentLevel === 4 ? "#29b6f6" : (currentLevel === 3 ? "#d84315" : (currentLevel === 2 ? "#7b1fa2" : "#2e7d32"));
+        ctx.fillStyle = currentLevel === 5 ? "#1b5e20" : (currentLevel === 4 ? "#29b6f6" : (currentLevel === 3 ? "#d84315" : (currentLevel === 2 ? "#7b1fa2" : "#2e7d32")));
         ctx.beginPath(); ctx.moveTo(poleX - 4, fy); ctx.lineTo(poleX - 46, fy + 15); ctx.lineTo(poleX - 4, fy + 30); ctx.closePath(); ctx.fill();
         ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(poleX - 18, fy + 15, 6, 0, Math.PI * 2); ctx.fill();
         // Marco do meio do caminho (checkpoint)
@@ -1377,6 +1625,7 @@
       function drawEnemy(e) {
         if (e.type === "espinho") drawEspinho(e);
         else if (e.type === "voador") drawVoador(e);
+        else if (e.type === "abelha") drawAbelha(e);
         else if (e.type === "tartaruga") drawTartaruga(e);
         else drawGosma(e);
       }
@@ -1566,6 +1815,100 @@
         ctx.fillStyle = "#263238";
         ctx.beginPath(); ctx.arc(cx - 3.4, cy - 1, 1.7, 0, Math.PI * 2); ctx.arc(cx + 3.4, cy - 1, 1.7, 0, Math.PI * 2); ctx.fill();
       }
+      function drawRiver() {
+        if (!rivers.length) return;
+        for (var i = 0; i < rivers.length; i++) {
+          var seg = rivers[i];
+          var x0 = seg.x0 * TILE - camX, x1 = (seg.x1 + 1) * TILE - camX;
+          if (x1 < -30 || x0 > VIEW_W + 30) continue;
+          var g = ctx.createLinearGradient(0, RIVER_TOP, 0, VIEW_H);
+          g.addColorStop(0, "#42a5f5"); g.addColorStop(0.3, "#1e88e5"); g.addColorStop(1, "#0d47a1");
+          ctx.fillStyle = g; ctx.fillRect(x0, RIVER_TOP, x1 - x0, VIEW_H - RIVER_TOP);
+          // Superfície ondulada
+          ctx.fillStyle = "#90caf9";
+          ctx.beginPath(); ctx.moveTo(x0, RIVER_TOP + 9);
+          for (var wx = x0; wx <= x1; wx += 12) ctx.lineTo(wx, RIVER_TOP + 4 + Math.sin(nowT * 3.2 + (wx + camX) * 0.045) * 3);
+          ctx.lineTo(x1, RIVER_TOP + 9); ctx.closePath(); ctx.fill();
+          // Bolhas borbulhando
+          var nb = (seg.x1 - seg.x0 + 1) * 2;
+          for (var b = 0; b < nb; b++) {
+            var bx = x0 + rnd(seg.x0 * 91 + b * 17) * (x1 - x0);
+            var by = RIVER_TOP + 18 + rnd(seg.x0 * 57 + b * 29) * 44;
+            var br = 2 + rnd(b * 13 + seg.x0) * 3.5 + Math.sin(nowT * 4 + b) * 0.8;
+            ctx.fillStyle = "rgba(255,255,255,0.7)";
+            ctx.beginPath(); ctx.arc(bx, by, Math.max(1.2, br), 0, Math.PI * 2); ctx.fill();
+          }
+          // Vitória-régia flutuando
+          var lx = x0 + 20 + rnd(seg.x0 * 7 + 3) * Math.max(10, (x1 - x0 - 60));
+          ctx.fillStyle = "#2e7d32";
+          ctx.beginPath(); ctx.arc(lx, RIVER_TOP + 22, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#66bb6a";
+          ctx.beginPath(); ctx.arc(lx - 3, RIVER_TOP + 20, 6, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      function drawCroc(c) {
+        var x = c.x - camX, y = c.y, w = c.w, h = c.h;
+        if (x < -70 || x > VIEW_W + 70) return;
+        var dirC = c.vx > 0 ? 1 : -1;
+        ctx.save();
+        // Crocodilo pulando: inclina o corpo no arco do pulo
+        if (!c.inWater) { ctx.translate(x + w / 2, y + h / 2); ctx.rotate(Math.max(-0.35, Math.min(0.35, c.vy * 0.00035 * dirC))); ctx.translate(-(x + w / 2), -(y + h / 2)); }
+        // Cauda
+        ctx.fillStyle = "#2e7d32";
+        ctx.beginPath(); ctx.moveTo(x + w / 2 - dirC * 6, y + h / 2); ctx.lineTo(x + w / 2 - dirC * (w / 2 + 14), y + h / 2 - 4); ctx.lineTo(x + w / 2 - dirC * (w / 2 + 14), y + h / 2 + 6); ctx.closePath(); ctx.fill();
+        // Corpo verde escamoso
+        ctx.fillStyle = "#388e3c";
+        ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2 + 2, w / 2, h / 2 - 1, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#43a047";
+        ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2 - 2, w / 2 - 6, h / 2 - 5, 0, 0, Math.PI * 2); ctx.fill();
+        // Escamas nas costas
+        ctx.fillStyle = "#1b5e20";
+        for (var s = 0; s < 3; s++) { ctx.beginPath(); ctx.moveTo(x + w * 0.3 + s * 12, y + 4); ctx.lineTo(x + w * 0.3 + s * 12 + 5, y - 2); ctx.lineTo(x + w * 0.3 + s * 12 + 10, y + 4); ctx.closePath(); ctx.fill(); }
+        // Focinho comprido com dentes e olhos em cima da cabeça
+        ctx.fillStyle = "#388e3c";
+        rect(x + (dirC > 0 ? w - 14 : 0), y + h / 2 - 2, 14, 10, "#388e3c");
+        ctx.fillStyle = "#ffffff";
+        rect(x + (dirC > 0 ? w - 6 : 2), y + h / 2 + 6, 3, 4, "#ffffff");
+        rect(x + (dirC > 0 ? w - 12 : 8), y + h / 2 + 6, 3, 4, "#ffffff");
+        ctx.fillStyle = "#c8e6c9";
+        ctx.beginPath(); ctx.ellipse(x + w / 2 + dirC * 10, y + h / 2 - 8, 5, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#263238";
+        ctx.beginPath(); ctx.arc(x + w / 2 + dirC * 8, y + h / 2 - 9, 2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + w / 2 + dirC * 14, y + h / 2 - 9, 2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      function drawAbelha(e) {
+        var x = e.x - camX, y = e.y, w = e.w, h = e.h;
+        if (x < -60 || x > VIEW_W + 60) return;
+        if (!e.alive) {
+          if (e.squash <= 0) return;
+          ctx.fillStyle = "#e65100";
+          ctx.beginPath(); ctx.ellipse(x + w / 2, y + h - 4, w / 2, 4, 0, 0, Math.PI * 2); ctx.fill();
+          return;
+        }
+        var flap = Math.sin(e.anim * 42) * 0.5;
+        // Asinhas grandes batendo rápido
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.beginPath(); ctx.ellipse(x + w * 0.34, y - 5 - flap * 5, 12, 6, -0.5 - flap * 0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(x + w * 0.68, y - 5 + flap * 5, 12, 6, 0.5 + flap * 0.3, 0, Math.PI * 2); ctx.fill();
+        // Corpo laranja listrado de marrom
+        ctx.fillStyle = "#fb8c00";
+        ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill();
+        rect(x + w * 0.34, y + 4, 5, h - 8, "#4e342e");
+        rect(x + w * 0.56, y + 4, 5, h - 8, "#4e342e");
+        // Ferrão e olhos vermelhos bravos
+        var dirA = e.vx > 0 ? 1 : -1;
+        ctx.fillStyle = "#4e342e";
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2 - dirA * w / 2, y + h / 2 - 4);
+        ctx.lineTo(x + w / 2 - dirA * (w / 2 + 6), y + h / 2);
+        ctx.lineTo(x + w / 2 - dirA * w / 2, y + h / 2 + 4);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(x + w / 2 + dirA * 7, y + h / 2 - 3, 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#d32f2f";
+        ctx.beginPath(); ctx.arc(x + w / 2 + dirA * 8, y + h / 2 - 3, 1.9, 0, Math.PI * 2); ctx.fill();
+      }
       function draw() {
         ctx.save();
         if (shake > 0) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4);
@@ -1580,7 +1923,9 @@
             if (t) drawTile(tx, ty, t);
           }
         drawLava();
+        drawRiver();
         fireballs.forEach(drawFireball);
+        crocs.forEach(drawCroc);
         coins.forEach(function (c) { if (!c.taken && c.x - camX > -30 && c.x - camX < VIEW_W + 30) drawCoinShape(c.x - camX, c.y + Math.sin(nowT * 2.4 + c.ph) * 2, 11, nowT * 4 + c.ph); });
         items.forEach(drawItem);
         enemies.forEach(drawEnemy);
@@ -1615,7 +1960,7 @@
       // ---------- HUD e fluxo ----------
       var hudLevel = document.getElementById("hudLevel");
       function updateHUD() {
-        hudLevel.textContent = LEVEL_NAME + (currentLevel === 4 ? " · REINO DO GELO" : (currentLevel === 3 ? " · REINO DA LAVA" : (currentLevel === 2 ? " · CAVERNA DOS CRISTAIS" : " · VALE VERDE")));
+        hudLevel.textContent = LEVEL_NAME + (currentLevel === 5 ? " · SELVA SELVAGEM" : (currentLevel === 4 ? " · REINO DO GELO" : (currentLevel === 3 ? " · REINO DA LAVA" : (currentLevel === 2 ? " · CAVERNA DOS CRISTAIS" : " · VALE VERDE"))));
         hudCoins.textContent = coinCount;
         hudScore.textContent = score;
         hudLives.textContent = lives;
@@ -1626,18 +1971,22 @@
       var btnLvl2 = document.getElementById("btnLvl2");
       var btnLvl3 = document.getElementById("btnLvl3");
       var btnLvl4 = document.getElementById("btnLvl4");
+      var btnLvl5 = document.getElementById("btnLvl5");
       function updateLevelButtons() {
-        if (TEST_MODE) unlocked = 4;
+        if (TEST_MODE) unlocked = 5;
         btnLvl1.classList.toggle("selected", selectedLevel === 1);
         btnLvl2.classList.toggle("selected", selectedLevel === 2);
         btnLvl3.classList.toggle("selected", selectedLevel === 3);
         btnLvl4.classList.toggle("selected", selectedLevel === 4);
+        btnLvl5.classList.toggle("selected", selectedLevel === 5);
         btnLvl2.disabled = unlocked < 2;
         btnLvl2.querySelector("small").textContent = unlocked < 2 ? "Caverna dos Cristais — bloqueada" : "Caverna dos Cristais";
         btnLvl3.disabled = unlocked < 3;
         btnLvl3.querySelector("small").textContent = unlocked < 3 ? "Reino da Lava — bloqueada" : "Reino da Lava";
         btnLvl4.disabled = unlocked < 4;
         btnLvl4.querySelector("small").textContent = unlocked < 4 ? "Reino do Gelo — bloqueada" : "Reino do Gelo";
+        btnLvl5.disabled = unlocked < 5;
+        btnLvl5.querySelector("small").textContent = unlocked < 5 ? "Selva Selvagem — bloqueada" : "Selva Selvagem";
       }
       function startGame(level, keep) {
         audio();
@@ -1667,6 +2016,7 @@
       btnLvl2.addEventListener("click", function () { if (unlocked >= 2) { selectedLevel = 2; updateLevelButtons(); } });
       btnLvl3.addEventListener("click", function () { if (unlocked >= 3) { selectedLevel = 3; updateLevelButtons(); } });
       btnLvl4.addEventListener("click", function () { if (unlocked >= 4) { selectedLevel = 4; updateLevelButtons(); } });
+      btnLvl5.addEventListener("click", function () { if (unlocked >= 5) { selectedLevel = 5; updateLevelButtons(); } });
 
       // ---------- Entrada: teclado ----------
       function pressJump() { keys.jump = true; if (multiMode === "guest") guestJp++; else if (player) player.jbuf = 0.12; }
@@ -1826,6 +2176,16 @@
             return;
           }
         }
+        for (var ri2 = 0; ri2 < rivers.length; ri2++) {
+          var rseg2 = rivers[ri2];
+          if (p.x + p.w > rseg2.x0 * TILE + 6 && p.x < (rseg2.x1 + 1) * TILE - 6 && p.y + p.h >= RIVER_TOP + 2) {
+            burst(p.x + p.w / 2, RIVER_TOP, "#42a5f5", 14, 210);
+            burst(p.x + p.w / 2, RIVER_TOP, "#ffffff", 8, 150);
+            sfx("splash");
+            mpKill(p);
+            return;
+          }
+        }
         var poleX = FLAG_TILE * TILE + 17;
         if (p.x + p.w >= poleX) startClear();
       }
@@ -1886,15 +2246,20 @@
         if (state !== "playing") return;
         updateEnemies(dt);
         updateFireballs(dt);
+        updateCrocs(dt);
         updateItems(dt);
         checkCoinsP(player); checkCoinsP(player2);
         checkEnemyTouchP(player, keys);
         if (state === "playing") checkEnemyTouchP(player2, keys2);
         if (state === "playing") { checkFireballTouchP(player); checkFireballTouchP(player2); }
+        if (state === "playing") { checkCrocTouchP(player); checkCrocTouchP(player2); }
         if (currentLevel === 3 && Math.random() < dt * 9)
           particles.push({ x: camX + Math.random() * VIEW_W, y: VIEW_H - 14, vx: (Math.random() - 0.5) * 16, vy: -34 - Math.random() * 46, life: 1.1, max: 1.1, color: Math.random() < 0.5 ? "#ff9800" : "#ffd54f", size: 2 + Math.random() * 2.5, grav: -24, type: "dot" });
         if (currentLevel === 4 && Math.random() < dt * 26)
           particles.push({ x: camX + Math.random() * VIEW_W, y: -8, vx: -18 - Math.random() * 22, vy: 42 + Math.random() * 44, life: 9, max: 9, color: "#ffffff", size: 2 + Math.random() * 3, grav: 0, type: "dot" });
+        // Folhas caindo na Selva Selvagem (fase 5)
+        if (currentLevel === 5 && Math.random() < dt * 20)
+          particles.push({ x: camX + Math.random() * VIEW_W, y: -8, vx: -14 - Math.random() * 26, vy: 30 + Math.random() * 34, life: 9, max: 9, color: Math.random() < 0.5 ? "#66bb6a" : "#9ccc65", size: 2 + Math.random() * 3, grav: 0, type: "dot" });
         timeAcc += dt;
         while (timeAcc >= 1) {
           timeAcc -= 1; timeLeft--;
@@ -1920,13 +2285,14 @@
           e: enemies.map(function (e) { return [Math.round(e.x), Math.round(e.y), e.alive ? 1 : 0, Math.round(e.squash * 20), e.shell ? 1 : 0]; }),
           c: coins.map(function (c) { return c.taken ? "1" : "0"; }).join(""),
           fb: fireballs.map(function (f) { return [Math.round(f.y), Math.round(f.vy), f.wait > 0 ? 1 : 0]; }),
+          cr: crocs.map(function (c) { return [Math.round(c.x), Math.round(c.y), Math.round(c.vy), c.inWater ? 1 : 0]; }),
           it: items.map(function (it) { return [Math.round(it.x), Math.round(it.y), it.rising > 0 ? 1 : 0]; }),
           sc: score, cn: coinCount, lv: lives, tm: timeLeft, cp: checkpointX,
           fa: Math.round(flagAnim * 100) / 100, st: state,
           // Só números e flags: a tela de fim de partida é montada no aparelho do
           // convidado, nunca com HTML vindo do outro jogador.
           end: (state === "won" || state === "over")
-            ? { won: state === "won", next: currentLevel < 4 && !btnNext.hidden }
+            ? { won: state === "won", next: currentLevel < 5 && !btnNext.hidden }
             : null
         });
       }
@@ -1951,6 +2317,10 @@
           var f = fireballs[i]; if (!f) return;
           f.y = s[0]; f.vy = s[1]; f.wait = s[2] ? 0.5 : 0;
         });
+        (m.cr || []).forEach(function (s, i) {
+          var c = crocs[i]; if (!c) return;
+          c.x = s[0]; c.y = s[1]; c.vy = s[2]; c.inWater = !!s[3];
+        });
         items = m.it.map(function (s) {
           return { x: s[0], y: s[1], w: 30, h: 30, vx: 0, vy: 0, rising: s[2] ? 0.3 : 0, anim: nowT, hitWall: false, onGround: false };
         });
@@ -1961,12 +2331,13 @@
           if (ovEnd.hidden) {
             // Mensagem montada aqui, só com os números recebidos (nada de HTML remoto)
             if (m.end.won) {
-              endTitle.textContent = currentLevel === 4 ? "🎉 Você zerou o Mundo do Salto!" : (currentLevel === 3 ? "🎉 Fase 3-1 completa!" : (currentLevel === 2 ? "🎉 Fase 2-1 completa!" : "🎉 Fase 1-1 completa!"));
+              endTitle.textContent = currentLevel === 5 ? "🎉 Você zerou o Mundo do Salto!" : (currentLevel === 4 ? "🎉 Fase 4-1 completa!" : (currentLevel === 3 ? "🎉 Fase 3-1 completa!" : (currentLevel === 2 ? "🎉 Fase 2-1 completa!" : "🎉 Fase 1-1 completa!")));
               var extra = "";
               if (currentLevel === 1) extra = "<br /><b>Você desbloqueou a Fase 2-1: a Caverna dos Cristais!</b>";
               else if (currentLevel === 2) extra = "<br /><b>Você desbloqueou a Fase 3-1: o Reino da Lava!</b>";
               else if (currentLevel === 3) extra = "<br /><b>Você desbloqueou a Fase 4-1: o Reino do Gelo!</b>";
-              else extra = "<br /><b>Você completou as quatro fases do Mundo do Salto!</b>";
+              else if (currentLevel === 4) extra = "<br /><b>Você desbloqueou a Fase 5-1: a Selva Selvagem — a fase mais difícil!</b>";
+              else extra = "<br /><b>Você completou as cinco fases do Mundo do Salto!</b>";
               endText.innerHTML = "A dupla alcançou a bandeira!<br />Pontos: <b>" + (m.sc | 0) + "</b> (bônus de tempo: " + (m.tm | 0) * 10 + ")<br />Moedas: <b>" + (m.cn | 0) + "</b> · Vidas restantes: <b>" + (m.lv | 0) + "</b>" + extra;
             } else {
               endTitle.textContent = "Fim de jogo";
@@ -2022,7 +2393,7 @@
         } else if (m.t === "again") {
           if (state === "won" || state === "over") startMultiGame(currentLevel);
         } else if (m.t === "next") {
-          if (state === "won" && currentLevel < 4) startMultiGame(currentLevel + 1, true);
+          if (state === "won" && currentLevel < 5) startMultiGame(currentLevel + 1, true);
         }
       }
       function guestOnMsg(m) {
@@ -2105,9 +2476,9 @@
       bindCopy("btnCopyHost", "taHostCode");
       bindCopy("btnCopyGuest", "taGuestCode");
 
-      var mpLvlBtns = [document.getElementById("mpLvl1"), document.getElementById("mpLvl2"), document.getElementById("mpLvl3"), document.getElementById("mpLvl4")];
+      var mpLvlBtns = [document.getElementById("mpLvl1"), document.getElementById("mpLvl2"), document.getElementById("mpLvl3"), document.getElementById("mpLvl4"), document.getElementById("mpLvl5")];
       function updateMpLevelButtons() {
-        if (TEST_MODE) unlocked = 4;
+        if (TEST_MODE) unlocked = 5;
         mpLvlBtns.forEach(function (b, i) { b.classList.toggle("selected", mpLevel === i + 1); });
         mpLvlBtns[1].disabled = unlocked < 2;
         mpLvlBtns[1].querySelector("small").textContent = unlocked < 2 ? "Caverna dos Cristais — bloqueada" : "Caverna dos Cristais";
@@ -2115,6 +2486,8 @@
         mpLvlBtns[2].querySelector("small").textContent = unlocked < 3 ? "Reino da Lava — bloqueada" : "Reino da Lava";
         mpLvlBtns[3].disabled = unlocked < 4;
         mpLvlBtns[3].querySelector("small").textContent = unlocked < 4 ? "Reino do Gelo — bloqueada" : "Reino do Gelo";
+        mpLvlBtns[4].disabled = unlocked < 5;
+        mpLvlBtns[4].querySelector("small").textContent = unlocked < 5 ? "Selva Selvagem — bloqueada" : "Selva Selvagem";
       }
       mpLvlBtns.forEach(function (b, i) {
         b.addEventListener("click", function () { if (i === 0 || unlocked >= i + 1) { mpLevel = i + 1; updateMpLevelButtons(); } });
