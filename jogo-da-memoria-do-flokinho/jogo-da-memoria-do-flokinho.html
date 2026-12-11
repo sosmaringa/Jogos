@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Jogo da Memória do Flokinho</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#17123a; --bg2:#241d5e; --panel:#ffffff; --panel-text:#221d4f; --muted:#6b6794;
+    --accent:#ff5a7a; --accent2:#ffb020; --teal:#12c2a0; --violet:#7c5cff;
+    --card-back1:#7c5cff; --card-back2:#5a3ee0;
+    --shadow:0 10px 30px rgba(0,0,0,.35);
+    --radius:18px;
+  }
+  /* Fundo escuro e colorido nos dois modos: garante contraste do título e das cartas */
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#241d5e; --bg2:#17123a; }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Nunito",system-ui,sans-serif; color:#fff;
+    background:
+      radial-gradient(circle at 12px 12px, rgba(255,255,255,.14) 2px, transparent 2.6px) 0 0/28px 28px,
+      linear-gradient(160deg,var(--bg),var(--bg2));
+    min-height:100vh; padding:14px 12px calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  button{font-family:inherit; cursor:pointer; border:none; min-height:44px}
+  .wrap{max-width:860px;margin:0 auto}
+  /* header */
+  header{text-align:center;padding:8px 4px 4px}
+  .hero-face{width:86px;height:86px;margin:0 auto 4px; filter:drop-shadow(0 8px 14px rgba(0,0,0,.3))}
+  h1{font-family:"Fredoka",sans-serif;font-weight:700;font-size:clamp(28px,6vw,44px);line-height:1;margin:4px 0 2px;letter-spacing:.2px}
+  h1 .c1{color:#ffd166} h1 .c2{color:#ff6b9d} h1 .c3{color:#4ecdc4}
+  .sub{opacity:.92;font-weight:700;font-size:15px;margin:2px 0 0}
+  /* level picker */
+  .levels{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:16px 0 12px}
+  @media(min-width:640px){.levels{grid-template-columns:repeat(4,1fr)}}
+  .lvl{
+    border-radius:16px;padding:12px 10px 10px;text-align:left;color:#fff;position:relative;overflow:hidden;
+    box-shadow:0 6px 0 rgba(0,0,0,.22); transition:transform .12s, box-shadow .12s; border:3px solid transparent;
+  }
+  .lvl:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.22)}
+  .lvl.selected{border-color:#fff; outline:3px solid rgba(255,255,255,.35)}
+  .lvl b{font-family:"Fredoka",sans-serif;font-size:18px;display:block;line-height:1}
+  .lvl span{font-size:13px;font-weight:800;opacity:.95;display:block;margin-top:5px}
+  .lvl small{font-size:12px;opacity:.85;font-weight:700}
+  .lvl .faces{font-size:22px;position:absolute;right:8px;top:8px;opacity:.95}
+  .lvl[data-level="iniciante"]{background:linear-gradient(145deg,#12c2a0,#0a9d82)}
+  .lvl[data-level="intermediario"]{background:linear-gradient(145deg,#3a86ff,#2b5fd9)}
+  .lvl[data-level="avancado"]{background:linear-gradient(145deg,#ff7a18,#f04e7a)}
+  .lvl[data-level="expert"]{background:linear-gradient(145deg,#7c5cff,#b83aff)}
+  /* HUD */
+  .hud{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+  .pill{background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.22);backdrop-filter:blur(6px);border-radius:999px;padding:7px 13px;font-weight:900;font-size:14px;display:flex;gap:6px;align-items:center;color:#fff}
+  .pill strong{color:#ffd166}
+  .actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 14px}
+  .btn{border-radius:999px;padding:10px 18px;font-weight:900;font-size:15px;box-shadow:0 5px 0 rgba(0,0,0,.22)}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.22)}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-yellow{background:var(--accent2);color:#3a2200}
+  .btn-ghost{background:rgba(255,255,255,.16);color:#fff;border:1.5px solid rgba(255,255,255,.3);box-shadow:none}
+  /* board */
+  .board-wrap{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.14);border-radius:22px;padding:12px;box-shadow:var(--shadow)}
+  #board{display:grid;gap:8px;justify-content:center}
+  @media(min-width:640px){ #board{gap:10px} }
+  .card{display:block;perspective:700px;background:none;padding:0;min-height:0;aspect-ratio:3/4;width:100%}
+  .card-inner{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.85,.3,1.2)}
+  .card.flipped .card-inner,.card.matched .card-inner{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+  .face.back{
+    background:
+      radial-gradient(circle at 8px 8px, rgba(255,255,255,.22) 1.8px, transparent 2.4px) 0 0/18px 18px,
+      linear-gradient(150deg,var(--card-back1),var(--card-back2));
+    border:2.5px solid rgba(255,255,255,.55);
+    box-shadow:inset 0 0 0 4px rgba(0,0,0,.08);
+  }
+  .face.back .back-icon{width:58%;height:auto;opacity:.95;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
+  .face.back .back-q{font-family:"Fredoka",sans-serif;font-weight:700;color:#fff;font-size:clamp(16px,3vw,24px);margin-top:1px;text-shadow:0 2px 0 rgba(0,0,0,.2)}
+  .card:not(.flipped):not(.matched):hover .card-inner{transform:rotateY(12deg) scale(1.03)}
+  .face.front{background:#fff;border:2.5px solid #fff;transform:rotateY(180deg);padding:4px 2px 3px}
+  .face.front svg{width:88%;height:auto;flex:1;min-height:0}
+  .card-name{display:block;font-family:"Fredoka",sans-serif;font-weight:600;font-size:clamp(8px,1.9vw,12px);line-height:1.05;color:#332e6b;text-align:center;padding:2px 2px 1px;max-width:100%}
+  .card.matched .face.front{border-color:#22c55e;box-shadow:0 0 0 3px #22c55e, 0 0 18px rgba(34,197,94,.55)}
+  .card.matched{animation:pop .45s ease}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
+  .card.wrong{animation:shake .35s ease}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+  .hint{text-align:center;font-weight:700;opacity:.85;font-size:13px;margin:10px 4px 0}
+  /* win overlay */
+  .overlay{position:fixed;inset:0;background:rgba(12,8,40,.72);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+  .overlay.show{display:flex}
+  .modal{background:#fff;color:var(--panel-text);border-radius:24px;max-width:420px;width:100%;padding:22px 20px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.4);position:relative;overflow:hidden}
+  .modal h2{font-family:"Fredoka",sans-serif;font-size:30px;margin:4px 0 2px;color:#221d4f}
+  .stars{font-size:34px;letter-spacing:4px;margin:4px 0}
+  .stats{display:flex;gap:8px;justify-content:center;margin:12px 0 16px}
+  .stat{background:#f1efff;border-radius:14px;padding:10px 12px;min-width:92px}
+  .stat b{font-family:"Fredoka",sans-serif;font-size:20px;display:block;color:#221d4f}
+  .stat span{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .modal .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .modal .btn{box-shadow:0 5px 0 rgba(0,0,0,.15)}
+  .confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .confetti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(520px) rotate(560deg)}}
+  footer{text-align:center;opacity:.75;font-size:12px;font-weight:700;margin-top:14px}
+  @media(prefers-reduced-motion:reduce){ *{animation-duration:.01ms!important;transition-duration:.01ms!important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="hero-face" id="heroFace" aria-hidden="true"></div>
+    <h1>Jogo da Memória <span class="c1">do</span> <span class="c2">Flo</span><span class="c3">kinho</span></h1>
+    <p class="sub">Encontre todos os pares das carinhas do Flokinho! Cada um tem uma cor e uma roupinha diferente. 🎄</p>
+  </header>
+
+  <section aria-label="Escolha o nível">
+    <div class="levels" id="levels">
+      <button class="lvl selected" data-level="iniciante"><span class="faces">🌱</span><b>Iniciante</b><span>12 cartas · 6 pares</span><small>Para aquecer</small></button>
+      <button class="lvl" data-level="intermediario"><span class="faces">⭐</span><b>Intermediário</b><span>20 cartas · 10 pares</span><small>Desafio gostoso</small></button>
+      <button class="lvl" data-level="avancado"><span class="faces">🔥</span><b>Avançado</b><span>30 cartas · 15 pares</span><small>Memória afiada!</small></button>
+      <button class="lvl" data-level="expert"><span class="faces">👑</span><b>Expert</b><span>42 cartas · 21 pares</span><small>Só para mestres!</small></button>
+    </div>
+  </section>
+
+  <div class="hud" aria-live="polite">
+    <div class="pill">⏱️ Tempo <strong id="time">0:00</strong></div>
+    <div class="pill">🃏 Jogadas <strong id="moves">0</strong></div>
+    <div class="pill">✅ Pares <strong id="pairs">0/6</strong></div>
+    <div class="pill">🏆 Recorde <strong id="best">—</strong></div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" id="btnNew">🔀 Novo jogo</button>
+    <button class="btn btn-yellow" id="btnPeek">👀 Espiar (3s)</button>
+    <button class="btn btn-ghost" id="btnSound">🔊 Som: ligado</button>
+  </div>
+
+  <div class="board-wrap">
+    <div id="board" role="grid" aria-label="Tabuleiro do jogo da memória"></div>
+    <p class="hint" id="hint">Toque em uma carta para virar. Encontre a carinha igual!</p>
+  </div>
+
+  <footer>Feito para testar — ainda não publicado no GitHub Pages.</footer>
+</div>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+  <div class="modal">
+    <div class="confetti" id="confetti"></div>
+    <div style="width:92px;height:92px;margin:0 auto" id="winFace"></div>
+    <h2 id="winTitle">Você venceu! 🎉</h2>
+    <div class="stars" id="winStars">⭐⭐⭐</div>
+    <p style="font-weight:700;color:#6b6794;margin:2px 0 0" id="winMsg">Você encontrou todos os Flokinhos!</p>
+    <div class="stats">
+      <div class="stat"><b id="winTime">0:00</b><span>Tempo</span></div>
+      <div class="stat"><b id="winMoves">0</b><span>Jogadas</span></div>
+      <div class="stat"><b id="winPairs">6/6</b><span>Pares</span></div>
+    </div>
+    <div class="row">
+      <button class="btn btn-primary" id="btnAgain">▶ Jogar de novo</button>
+      <button class="btn btn-yellow" id="btnChange">Trocar de nível</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Flokinho variants: color + hat + outfit ----------
+var HATS = {
+  santa:  function(c){ return '<path d="M22 34 Q50 6 78 34 L74 40 Q50 22 26 40 Z" fill="'+c+'"/><path d="M62 14 Q82 10 80 26 Q79 34 70 32 Q76 20 62 14Z" fill="'+c+'"/><rect x="20" y="34" width="60" height="11" rx="5.5" fill="#fff"/><circle cx="79" cy="33" r="7" fill="#fff"/>'; },
+  cap:    function(c){ return '<path d="M24 36 A26 20 0 0 1 76 36 Z" fill="'+c+'"/><rect x="18" y="34" width="64" height="7" rx="3.5" fill="'+shade(c,-28)+'"/><circle cx="50" cy="17" r="4" fill="#fff" opacity=".85"/>'; },
+  crown:  function(c){ return '<path d="M28 36 L26 16 L40 26 L50 12 L60 26 L74 16 L72 36 Z" fill="'+c+'" stroke="#e8a400" stroke-width="1.5"/><circle cx="50" cy="27" r="3.4" fill="#ff5a7a"/><circle cx="33" cy="29" r="2.4" fill="#3a86ff"/><circle cx="67" cy="29" r="2.4" fill="#12c2a0"/>'; },
+  party:  function(c){ return '<path d="M50 2 L66 36 L34 36 Z" fill="'+c+'"/><path d="M41 22 L59 22 L56 15 L44 15Z" fill="#fff" opacity=".55"/><circle cx="50" cy="5" r="5" fill="#ffd166"/>'; },
+  wizard: function(c){ return '<path d="M50 0 L64 34 Q50 28 36 34 Z" fill="'+c+'"/><ellipse cx="50" cy="36" rx="24" ry="5" fill="'+shade(c,-25)+'"/><path d="M47 14 l1.6 3.4 3.4 1.6-3.4 1.6L47 24l-1.6-3.4-3.4-1.6 3.4-1.6Z" fill="#ffd166"/>'; },
+  beanie: function(c){ return '<path d="M24 34 A26 18 0 0 1 76 34 Z" fill="'+c+'"/><rect x="22" y="32" width="56" height="9" rx="4.5" fill="'+shade(c,-30)+'"/><circle cx="50" cy="13" r="6" fill="#fff"/>'; },
+  chef:   function(c){ return '<g fill="'+c+'"><circle cx="36" cy="24" r="10"/><circle cx="50" cy="18" r="12"/><circle cx="64" cy="24" r="10"/><rect x="28" y="28" width="44" height="10" rx="3"/></g>'; },
+  flower: function(c){ return '<g><circle cx="72" cy="26" r="5" fill="'+c+'"/><circle cx="80" cy="31" r="5" fill="'+c+'"/><circle cx="77" cy="39" r="5" fill="'+c+'"/><circle cx="67" cy="39" r="5" fill="'+c+'"/><circle cx="64" cy="31" r="5" fill="'+c+'"/><circle cx="72" cy="32" r="4" fill="#ffd166"/></g><path d="M34 22 Q50 10 62 20" stroke="#7a4a21" stroke-width="4" fill="none" stroke-linecap="round"/>'; },
+  bow:    function(c){ return '<g fill="'+c+'"><path d="M50 22 L30 12 Q26 22 30 30 Z"/><path d="M50 22 L70 12 Q74 22 70 30 Z"/><circle cx="50" cy="22" r="5.5" fill="'+shade(c,-22)+'"/></g><path d="M36 26 Q50 14 64 26" stroke="rgba(0,0,0,.12)" stroke-width="3" fill="none"/>'; },
+  bunny:  function(c){ return '<g fill="'+c+'"><ellipse cx="34" cy="14" rx="7" ry="16" transform="rotate(-10 34 14)"/><ellipse cx="66" cy="14" rx="7" ry="16" transform="rotate(10 66 14)"/></g><g fill="#ffb3c7"><ellipse cx="34" cy="16" rx="3.4" ry="10" transform="rotate(-10 34 16)"/><ellipse cx="66" cy="16" rx="3.4" ry="10" transform="rotate(10 66 16)"/></g>'; },
+  sun:    function(c){ return '<ellipse cx="50" cy="32" rx="34" ry="7" fill="'+c+'"/><path d="M28 32 A22 16 0 0 1 72 32 Z" fill="'+shade(c,14)+'"/>'; },
+  none:   function(c){ return '<path d="M42 20 Q46 8 52 16 Q56 6 60 18 Q50 12 42 20Z" fill="'+c+'"/>'; }
+};
+function shade(hex, amt){
+  var n = parseInt(hex.slice(1),16), r=(n>>16)+amt, g=((n>>8)&255)+amt, b=(n&255)+amt;
+  r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); b=Math.max(0,Math.min(255,b));
+  return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+// name, skin, cardBg, hatType, hatColor, shirtColor, shirtStyle(0 solid,1 stripes,2 dots)
+var VARIANTS = [
+  {name:'Natalino',    skin:'#ffb59e', bg:'#ffe3e3', hat:'santa',  hatC:'#e63946', shirt:'#2a9d5c', style:1},
+  {name:'Azulão',      skin:'#a8d8ff', bg:'#e0f2ff', hat:'cap',    hatC:'#3a86ff', shirt:'#ff7a18', style:0},
+  {name:'Reizinho',    skin:'#ffe29e', bg:'#fff6d9', hat:'crown',  hatC:'#ffc93c', shirt:'#7c5cff', style:2},
+  {name:'Festeiro',    skin:'#ffc2d9', bg:'#ffe6f2', hat:'party',  hatC:'#ff5a7a', shirt:'#12c2a0', style:1},
+  {name:'Mago',        skin:'#d6c8ff', bg:'#efeaff', hat:'wizard', hatC:'#5a3ee0', shirt:'#2b2a6b', style:2},
+  {name:'Friozinho',   skin:'#baf0ff', bg:'#e2fbff', hat:'beanie', hatC:'#12a5c2', shirt:'#ff5a7a', style:1},
+  {name:'Chef',        skin:'#ffd9b3', bg:'#fff0dd', hat:'chef',   hatC:'#ffffff', shirt:'#e63946', style:0},
+  {name:'Florido',     skin:'#ffe8a3', bg:'#fff8dc', hat:'flower', hatC:'#ff7ab8', shirt:'#3cb371', style:2},
+  {name:'Laço Rosa',   skin:'#ffd1dc', bg:'#ffedf2', hat:'bow',    hatC:'#ff4f8a', shirt:'#7c5cff', style:0},
+  {name:'Coelhinho',   skin:'#e8e8f2', bg:'#f1f1fa', hat:'bunny',  hatC:'#ffffff', shirt:'#ff9f1c', style:1},
+  {name:'Praiano',     skin:'#ffcf8a', bg:'#fff3d6', hat:'sun',    hatC:'#ffb020', shirt:'#00a8cc', style:0},
+  {name:'Verdinho',    skin:'#b8f1c9', bg:'#e4fbe9', hat:'cap',    hatC:'#12c2a0', shirt:'#ffd166', style:2},
+  {name:'Roxinho',     skin:'#d9b8ff', bg:'#f3e8ff', hat:'beanie', hatC:'#7c5cff', shirt:'#ff7a18', style:0},
+  {name:'Moranguinho', skin:'#ffb3ba', bg:'#ffe8ea', hat:'bow',    hatC:'#e63946', shirt:'#ffffff', style:1},
+  {name:'Solzinho',    skin:'#fff0a3', bg:'#fffbd1', hat:'none',   hatC:'#e8a400', shirt:'#ff6b35', style:2},
+  {name:'Marinheiro',  skin:'#bfe6ff', bg:'#e6f6ff', hat:'santa',  hatC:'#2b5fd9', shirt:'#ffffff', style:1},
+  {name:'Abóbora',     skin:'#ffc79e', bg:'#ffedd9', hat:'party',  hatC:'#ff7a18', shirt:'#5a3ee0', style:0},
+  {name:'Uvinha',      skin:'#e3b8ff', bg:'#f8e9ff', hat:'flower', hatC:'#9b5de5', shirt:'#ffd166', style:1},
+  {name:'Pinguim',     skin:'#cfe8ff', bg:'#eaf6ff', hat:'beanie', hatC:'#22223b', shirt:'#22223b', style:2},
+  {name:'Arco-Íris',   skin:'#ffe3f1', bg:'#fff0f8', hat:'crown',  hatC:'#ff9f1c', shirt:'#ef476f', style:1},
+  {name:'Dourado',     skin:'#ffe9a8', bg:'#fff7d1', hat:'wizard', hatC:'#b8860b', shirt:'#0a9d82', style:0}
+];
+function flokinhoSVG(v, uid){
+  var hatFn = HATS[v.hat] || HATS.none;
+  var pattern = '';
+  if(v.style===1) pattern = '<path d="M14 84 h72 M14 92 h72" stroke="rgba(255,255,255,.65)" stroke-width="4"/>';
+  if(v.style===2) pattern = '<circle cx="32" cy="88" r="3" fill="rgba(255,255,255,.75)"/><circle cx="50" cy="94" r="3" fill="rgba(255,255,255,.75)"/><circle cx="68" cy="88" r="3" fill="rgba(255,255,255,.75)"/>';
+  return '<svg viewBox="0 0 100 104" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flokinho '+v.name+'">'
+    + '<rect x="0" y="0" width="100" height="104" rx="10" fill="'+v.bg+'"/>'
+    + '<path d="M12 104 Q14 78 50 78 Q86 78 88 104 Z" fill="'+v.shirt+'"/>'+pattern
+    + '<circle cx="20" cy="62" r="7" fill="'+v.skin+'"/><circle cx="80" cy="62" r="7" fill="'+v.skin+'"/>'
+    + '<ellipse cx="50" cy="56" rx="31" ry="29" fill="'+v.skin+'"/>'
+    + hatFn(v.hatC)
+    + '<circle cx="39" cy="55" r="4.2" fill="#26224d"/><circle cx="61" cy="55" r="4.2" fill="#26224d"/>'
+    + '<circle cx="40.5" cy="53.5" r="1.5" fill="#fff"/><circle cx="62.5" cy="53.5" r="1.5" fill="#fff"/>'
+    + '<ellipse cx="31" cy="65" rx="5.5" ry="3.6" fill="#ff9eb5" opacity=".85"/><ellipse cx="69" cy="65" rx="5.5" ry="3.6" fill="#ff9eb5" opacity=".85"/>'
+    + '<path d="M43 66 Q50 72 57 66" stroke="#26224d" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+    + '<ellipse cx="50" cy="63.5" rx="3" ry="2.1" fill="#ff8fa8"/>'
+    + '</svg>';
+}
+var BACK_SVG = '<svg class="back-icon" viewBox="0 0 100 104" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="50" cy="58" rx="30" ry="28" fill="rgba(255,255,255,.92)"/><circle cx="40" cy="56" r="4" fill="#5a3ee0"/><circle cx="60" cy="56" r="4" fill="#5a3ee0"/><path d="M43 67 Q50 73 57 67" stroke="#5a3ee0" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M24 38 Q50 12 76 38 L72 44 Q50 28 28 44Z" fill="#e63946"/><rect x="22" y="37" width="56" height="10" rx="5" fill="#fff"/></svg>';
+
+// hero faces
+document.getElementById('heroFace').innerHTML = flokinhoSVG(VARIANTS[0]);
+document.getElementById('winFace').innerHTML = flokinhoSVG(VARIANTS[2]);
+
+// ---------- Levels ----------
+var LEVELS = {
+  iniciante:    {pairs:6,  cols:3, colsWide:4, label:'Iniciante'},
+  intermediario:{pairs:10, cols:4, colsWide:5, label:'Intermediário'},
+  avancado:     {pairs:15, cols:5, colsWide:6, label:'Avançado'},
+  expert:       {pairs:21, cols:6, colsWide:7, label:'Expert'}
+};
+var currentLevel = 'iniciante';
+var best = {}; // in-memory only, per session
+
+// ---------- Sound (WebAudio) ----------
+var soundOn = true, audioCtx = null;
+function beep(freq, dur, type, vol, delay){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    var t = audioCtx.currentTime + (delay||0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type||'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol||0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+    o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+dur);
+  }catch(e){}
+}
+var sFlip = function(){ beep(520,.09,'triangle',.08); };
+var sMatch = function(){ beep(660,.12,'sine',.12); beep(880,.16,'sine',.12,.09); };
+var sWrong = function(){ beep(200,.14,'sawtooth',.05); };
+var sWin = function(){ [523,659,784,1046].forEach(function(f,i){ beep(f,.22,'triangle',.12,i*.13); }); };
+
+// ---------- Game state ----------
+var firstCard=null, lock=false, matchedPairs=0, moves=0, seconds=0, timerId=null, started=false, peeking=false;
+
+function fmt(s){ return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+function startTimer(){ if(timerId) return; timerId=setInterval(function(){ seconds++; document.getElementById('time').textContent=fmt(seconds); },1000); }
+function stopTimer(){ clearInterval(timerId); timerId=null; }
+
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
+
+function newGame(){
+  var cfg = LEVELS[currentLevel];
+  stopTimer(); seconds=0; moves=0; matchedPairs=0; firstCard=null; lock=false; started=false;
+  document.getElementById('time').textContent='0:00';
+  document.getElementById('moves').textContent='0';
+  document.getElementById('pairs').textContent='0/'+cfg.pairs;
+  document.getElementById('best').textContent = best[currentLevel] ? fmt(best[currentLevel]) : '—';
+  document.getElementById('hint').textContent = 'Nível '+cfg.label+': encontre os '+cfg.pairs+' pares de Flokinhos!';
+  document.getElementById('overlay').classList.remove('show');
+
+  var chosen = shuffle(VARIANTS.slice()).slice(0, cfg.pairs);
+  var deck = shuffle(chosen.concat(chosen).map(function(v,i){ return {v:v, key: v.name+'-'+i}; }));
+
+  var board = document.getElementById('board');
+  var cols = window.innerWidth >= 640 ? cfg.colsWide : cfg.cols;
+  board.style.gridTemplateColumns = 'repeat('+cols+', minmax(0,1fr))';
+  board.style.maxWidth = (cols*104)+'px';
+  board.style.width = '100%';
+  board.style.margin = '0 auto';
+  board.innerHTML = '';
+
+  deck.forEach(function(item){
+    var btn = document.createElement('button');
+    btn.className='card'; btn.type='button'; btn.setAttribute('role','gridcell');
+    btn.setAttribute('aria-label','Carta virada para baixo');
+    btn.dataset.name = item.v.name;
+    btn.innerHTML = '<span class="card-inner">'
+      + '<span class="face back">'+BACK_SVG+'<span class="back-q">?</span></span>'
+      + '<span class="face front">'+flokinhoSVG(item.v)+'<span class="card-name">'+item.v.name+'</span></span>'
+      + '</span>';
+    btn.addEventListener('click', function(){ onFlip(btn); });
+    board.appendChild(btn);
+  });
+}
+
+function onFlip(card){
+  if(lock || peeking || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+  if(!started){ started=true; startTimer(); }
+  sFlip();
+  card.classList.add('flipped');
+  card.setAttribute('aria-label','Flokinho '+card.dataset.name);
+  if(!firstCard){ firstCard = card; return; }
+  moves++;
+  document.getElementById('moves').textContent = moves;
+  var a = firstCard, b = card; firstCard = null;
+  if(a.dataset.name === b.dataset.name){
+    a.classList.add('matched'); b.classList.add('matched');
+    matchedPairs++;
+    document.getElementById('pairs').textContent = matchedPairs+'/'+LEVELS[currentLevel].pairs;
+    sMatch();
+    if(matchedPairs === LEVELS[currentLevel].pairs) setTimeout(win, 550);
+  } else {
+    lock = true; sWrong();
+    a.classList.add('wrong'); b.classList.add('wrong');
+    setTimeout(function(){
+      a.classList.remove('flipped','wrong'); b.classList.remove('flipped','wrong');
+      a.setAttribute('aria-label','Carta virada para baixo'); b.setAttribute('aria-label','Carta virada para baixo');
+      lock = false;
+    }, 850);
+  }
+}
+
+function win(){
+  stopTimer(); sWin();
+  var cfg = LEVELS[currentLevel];
+  if(!best[currentLevel] || seconds < best[currentLevel]) best[currentLevel] = seconds;
+  document.getElementById('best').textContent = fmt(best[currentLevel]);
+  // stars: efficient = few moves relative to pairs
+  var ratio = moves / cfg.pairs;
+  var stars = ratio <= 1.6 ? 3 : (ratio <= 2.4 ? 2 : 1);
+  document.getElementById('winStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3-stars);
+  document.getElementById('winTime').textContent = fmt(seconds);
+  document.getElementById('winMoves').textContent = moves;
+  document.getElementById('winPairs').textContent = matchedPairs+'/'+cfg.pairs;
+  document.getElementById('winMsg').textContent = stars===3 ? 'Memória de mestre! Você arrasou, mestre! 🏆' : (stars===2 ? 'Muito bem! Quase perfeito!' : 'Você conseguiu! Tente de novo para fazer 3 estrelas!');
+  // confetti
+  var conf = document.getElementById('confetti'); conf.innerHTML='';
+  var colors=['#ff5a7a','#ffb020','#12c2a0','#3a86ff','#7c5cff','#ffd166'];
+  for(var i=0;i<36;i++){
+    var el=document.createElement('i');
+    el.style.left = Math.random()*100+'%';
+    el.style.background = colors[i%colors.length];
+    el.style.animationDuration = (1.4+Math.random()*1.4)+'s';
+    el.style.animationDelay = (Math.random()*0.5)+'s';
+    el.style.transform = 'rotate('+(Math.random()*180)+'deg)';
+    conf.appendChild(el);
+  }
+  document.getElementById('overlay').classList.add('show');
+}
+
+// ---------- Controls ----------
+document.getElementById('levels').addEventListener('click', function(e){
+  var btn = e.target.closest('.lvl'); if(!btn) return;
+  document.querySelectorAll('.lvl').forEach(function(b){ b.classList.remove('selected'); });
+  btn.classList.add('selected');
+  currentLevel = btn.dataset.level;
+  beep(600,.08,'triangle',.08);
+  newGame();
+});
+document.getElementById('btnNew').addEventListener('click', function(){ sFlip(); newGame(); });
+document.getElementById('btnAgain').addEventListener('click', function(){ newGame(); });
+document.getElementById('btnChange').addEventListener('click', function(){
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('levels').scrollIntoView({behavior:'smooth', block:'center'});
+});
+document.getElementById('btnSound').addEventListener('click', function(){
+  soundOn = !soundOn;
+  this.textContent = soundOn ? '🔊 Som: ligado' : '🔇 Som: desligado';
+  if(soundOn) sFlip();
+});
+document.getElementById('btnPeek').addEventListener('click', function(){
+  if(peeking || lock) return;
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.card:not(.matched)'));
+  if(cards.every(function(c){ return c.classList.contains('flipped'); })) return;
+  peeking = true;
+  cards.forEach(function(c){ c.classList.add('flipped'); });
+  document.getElementById('hint').textContent = 'Memorize bem… já vai virar de volta!';
+  setTimeout(function(){
+    cards.forEach(function(c){ if(!c.classList.contains('matched')) c.classList.remove('flipped'); });
+    peeking = false;
+    document.getElementById('hint').textContent = 'Toque em uma carta para virar. Encontre a carinha igual!';
+  }, 3000);
+});
+var resizeT;
+window.addEventListener('resize', function(){ clearTimeout(resizeT); resizeT=setTimeout(function(){
+  // only adjust columns, keep current game state by re-rendering columns
+  var cfg = LEVELS[currentLevel];
+  var cols = window.innerWidth >= 640 ? cfg.colsWide : cfg.cols;
+  var board = document.getElementById('board');
+  board.style.gridTemplateColumns = 'repeat('+cols+', minmax(0,1fr))';
+  board.style.maxWidth = (cols*104)+'px';
+}, 200); });
+
+newGame();
+</script>
+</body>
+</html>
