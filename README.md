@@ -13,5 +13,6 @@ Jogos em HTML para jogar no celular ou no computador, sem instalar nada.
 - **Bombardeiro** — estilo Bomberman do Super Nintendo: Arena de Tijolos, plante bombas, quebre tijolos, pegue itens de poder e derrote os 3 robôs adversários. [`bombardeiro/bombardeiro.html`](bombardeiro/bombardeiro.html)
 - **Queda de Blocos** — estilo Tetris: encaixe as peças que caem, complete linhas, suba de nível e use o direcional na tela para mover, girar e acelerar a queda. [`queda-de-blocos/queda-de-blocos.html`](queda-de-blocos/queda-de-blocos.html)
 - **Jogo da Memória do Flokinho** — encontre os pares das 21 carinhas do Flokinho em cores e roupas diferentes: 4 níveis, do Iniciante com 12 cartas ao Expert com 42. [`jogo-da-memoria-do-flokinho/jogo-da-memoria-do-flokinho.html`](jogo-da-memoria-do-flokinho/jogo-da-memoria-do-flokinho.html)
+- **Punho de Aço** — jogo de luta no estilo Street Fighter do Super Nintendo: escolha entre 4 lutadores e enfrente o computador em melhor de 3 rounds num dojô ao pôr do sol. [`jogo-de-luta/jogo-de-luta.html`](jogo-de-luta/jogo-de-luta.html)
 
 Para jogar online, acesse a página do GitHub Pages deste repositório.
