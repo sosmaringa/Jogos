@@ -70,11 +70,25 @@
         z-index: 5;
         white-space: nowrap;
       }
-      .finish-restart.show { display: block; }
+      .finish-actions {
+        position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+        display: none; gap: 10px; z-index: 5; flex-wrap: wrap; justify-content: center;
+        width: max-content; max-width: 97%;
+      }
+      .finish-actions.show { display: flex; }
+      .finish-actions .finish-restart { position: static; transform: none; display: block; }
+      .finish-restart.next { background: #0369a1; border-color: #7dd3fc; }
       .finish-restart:active { background: #e02a10; }
+      .finish-restart.next:active { background: #0284c7; }
+      .trackbar { display: flex; gap: 8px; flex-wrap: wrap; }
+      .trackbar .btn { flex: 1 1 200px; }
+      .btn.active { background: #0e7490; border-color: #7dd3fc; box-shadow: 0 0 0 2px rgba(125,211,252,.45); }
       @media (prefers-reduced-motion: no-preference) {
-        .finish-restart.show { animation: pulseRestart 1s ease-in-out infinite alternate; }
-        @keyframes pulseRestart { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.05); } }
+        .finish-actions.show .finish-restart { animation: pulseRestart 1s ease-in-out infinite alternate; }
+        @keyframes pulseRestart { from { transform: scale(1); } to { transform: scale(1.05); } }
+      }
+      @media (max-width: 520px) {
+        .finish-restart { font-size: 15px; padding: 11px 16px; min-height: 48px; }
       }
 
       /* Touch controls */
@@ -116,7 +130,15 @@
     <div class="wrap">
       <div class="screen">
         <canvas id="game" width="960" height="540"></canvas>
-        <button class="finish-restart" id="btnRestartFinish" type="button">↻ JOGAR DE NOVO</button>
+        <div class="finish-actions" id="finishActions">
+          <button class="finish-restart" id="btnRestartFinish" type="button">↻ JOGAR DE NOVO</button>
+          <button class="finish-restart next" id="btnNextPhase" type="button">❄ PRÓXIMA FASE: GELO ▶</button>
+        </div>
+      </div>
+
+      <div class="trackbar" role="group" aria-label="Escolher fase">
+        <button class="btn track-btn active" id="btnTrack1" type="button">🏁 Fase 1 · Circuito Aurora</button>
+        <button class="btn track-btn" id="btnTrack2" type="button">❄️ Fase 2 · Circuito do Gelo</button>
       </div>
 
       <div class="topbar">
@@ -191,6 +213,44 @@
       var shake = 0;
       var soundOn = true;
       var lastLapFlash = 0;
+      var playerVX = 0;        // velocidade lateral (inércia no gelo)
+
+      // ---------- Fases ----------
+      var TRACKS = [
+        {
+          name: 'CIRCUITO AURORA', titleName: 'Circuito Aurora', sign: 'TURBO',
+          sky: ['#1b2a6b', '#7a3b8f', '#ff9a3d'],
+          mountains: ['#3a2a6e', '#241a4d'], groundBase: '#1e7a3c',
+          grass: ['#23a047', '#1e8f3e'], road: ['#55555e', '#4d4d56'],
+          rumble: ['#e33', '#f5f5f5'], fog: '255,170,90', lane: 'rgba(255,255,255,.85)',
+          desc1: 'Ultrapasse os rivais, desvie nas curvas e use o nitro nas retas.',
+          desc2: 'Sair da pista perde velocidade. Bater atrás de um rival também!',
+          champion: 'CAMPEÃO DO CIRCUITO AURORA! 🏆'
+        },
+        {
+          name: 'CIRCUITO DO GELO', titleName: 'Circuito do Gelo', sign: 'GELO',
+          sky: ['#04122e', '#0d3d6e', '#bfe9ff'],
+          mountains: ['#4d739e', '#8fb8dd'], groundBase: '#e8f6ff',
+          grass: ['#f2faff', '#dcefff'], road: ['#93b2c6', '#83a5bc'],
+          rumble: ['#0284c7', '#ffffff'], fog: '210,240,255', lane: 'rgba(224,242,254,.95)',
+          desc1: '❄ A pista de gelo escorrega: vire com antecedência, sem brusquidão.',
+          desc2: 'O freio rende metade e a neve fora da pista segura o carro!',
+          champion: 'CAMPEÃO DO CIRCUITO DO GELO! 🏆❄'
+        }
+      ];
+      var currentTrack = 0;
+      function trackCfg() { return TRACKS[currentTrack]; }
+      function isIce() { return currentTrack === 1; }
+
+      // flocos de neve (fase de gelo)
+      var snowflakes = [];
+      for (var sf = 0; sf < 150; sf++) {
+        snowflakes.push({
+          x: Math.random() * W, y: Math.random() * H,
+          r: 1 + Math.random() * 2.6, fall: 34 + Math.random() * 70,
+          drift: Math.random() * Math.PI * 2
+        });
+      }
 
       var keys = { left: false, right: false, up: false, down: false, nitro: false };
 
@@ -264,29 +324,54 @@
 
       function buildTrack() {
         segments = []; lastY = 0;
-        addRoad(LEN.MED, LEN.MED, LEN.MED, 0, 0);                 // reta de largada
-        addRoad(LEN.MED, LEN.MED, LEN.MED, CRV.EASY, HILL.LOW);
-        addRoad(LEN.LONG, LEN.LONG, LEN.LONG, 0, HILL.MED);
-        addRoad(LEN.MED, LEN.MED, LEN.MED, -CRV.MED, 0);
-        addRoad(LEN.MED, LEN.MED, LEN.MED, 0, -HILL.MED);
-        addRoad(LEN.SHORT, LEN.SHORT, LEN.SHORT, CRV.HARD, 0);
-        addRoad(LEN.MED, LEN.MED, LEN.MED, CRV.MED, HILL.HIGH);
-        addRoad(LEN.LONG, LEN.LONG, LEN.LONG, -CRV.EASY, -HILL.HIGH);
-        addRoad(LEN.MED, LEN.MED, LEN.MED, -CRV.HARD, HILL.LOW);
-        addRoad(LEN.SHORT, LEN.SHORT, LEN.SHORT, 0, 0);
-        addRoad(LEN.MED, LEN.MED, LEN.MED, CRV.MED, -HILL.LOW);
-        addRoad(LEN.MED, LEN.LONG, LEN.MED, -CRV.MED, HILL.MED);
-        addRoad(LEN.LONG, LEN.LONG, LEN.LONG, 0, -HILL.MED);
-        addRoad(LEN.MED, LEN.MED, LEN.MED, CRV.EASY, 0);          // reta final
+        if (isIce()) {
+          // Fase 2 — Circuito do Gelo: curvas em S e descidas escorregadias
+          addRoad(LEN.MED, LEN.MED, LEN.MED, 0, 0);               // reta de largada
+          addRoad(LEN.MED, LEN.MED, LEN.MED, -CRV.EASY, HILL.LOW);
+          addRoad(LEN.MED, LEN.LONG, LEN.MED, CRV.MED, HILL.MED);
+          addRoad(LEN.SHORT, LEN.MED, LEN.SHORT, -CRV.HARD, 0);   // curva fechada no gelo!
+          addRoad(LEN.LONG, LEN.MED, LEN.LONG, 0, -HILL.HIGH);    // descida longa
+          addRoad(LEN.MED, LEN.MED, LEN.MED, CRV.HARD, HILL.LOW);
+          addRoad(LEN.MED, LEN.MED, LEN.MED, -CRV.MED, -HILL.LOW);
+          addRoad(LEN.SHORT, LEN.SHORT, LEN.SHORT, CRV.MED, 0);
+          addRoad(LEN.MED, LEN.LONG, LEN.MED, -CRV.EASY, HILL.HIGH);
+          addRoad(LEN.MED, LEN.MED, LEN.MED, CRV.MED, -HILL.MED);
+          addRoad(LEN.LONG, LEN.LONG, LEN.LONG, -CRV.MED, 0);
+          addRoad(LEN.MED, LEN.MED, LEN.MED, CRV.EASY, -HILL.LOW); // reta final
+        } else {
+          addRoad(LEN.MED, LEN.MED, LEN.MED, 0, 0);                 // reta de largada
+          addRoad(LEN.MED, LEN.MED, LEN.MED, CRV.EASY, HILL.LOW);
+          addRoad(LEN.LONG, LEN.LONG, LEN.LONG, 0, HILL.MED);
+          addRoad(LEN.MED, LEN.MED, LEN.MED, -CRV.MED, 0);
+          addRoad(LEN.MED, LEN.MED, LEN.MED, 0, -HILL.MED);
+          addRoad(LEN.SHORT, LEN.SHORT, LEN.SHORT, CRV.HARD, 0);
+          addRoad(LEN.MED, LEN.MED, LEN.MED, CRV.MED, HILL.HIGH);
+          addRoad(LEN.LONG, LEN.LONG, LEN.LONG, -CRV.EASY, -HILL.HIGH);
+          addRoad(LEN.MED, LEN.MED, LEN.MED, -CRV.HARD, HILL.LOW);
+          addRoad(LEN.SHORT, LEN.SHORT, LEN.SHORT, 0, 0);
+          addRoad(LEN.MED, LEN.MED, LEN.MED, CRV.MED, -HILL.LOW);
+          addRoad(LEN.MED, LEN.LONG, LEN.MED, -CRV.MED, HILL.MED);
+          addRoad(LEN.LONG, LEN.LONG, LEN.LONG, 0, -HILL.MED);
+          addRoad(LEN.MED, LEN.MED, LEN.MED, CRV.EASY, 0);          // reta final
+        }
         // fecha a volta nivelando a altura
         var i, seg;
         for (i = 0; i < segments.length; i++) {
           seg = segments[i];
           // enfeites de beira de pista
-          if (i % 7 === 0) seg.sprites.push({ type: 'tree', offset: (i % 14 === 0 ? -1 : 1) * (2.2 + (i % 5) * 0.35) });
-          if (i % 23 === 0) seg.sprites.push({ type: 'sign', offset: -2.4 });
-          if (i % 31 === 0) seg.sprites.push({ type: 'sign', offset: 2.4 });
-          if (i % 17 === 0) seg.sprites.push({ type: 'rock', offset: (i % 34 === 0 ? -1 : 1) * 3.1 });
+          if (isIce()) {
+            if (i % 6 === 0) seg.sprites.push({ type: 'tree', offset: (i % 12 === 0 ? -1 : 1) * (2.2 + (i % 5) * 0.35) });
+            if (i % 19 === 0) seg.sprites.push({ type: 'crystal', offset: (i % 38 === 0 ? -1 : 1) * 2.7 });
+            if (i % 37 === 0 && i > 0) seg.sprites.push({ type: 'snowman', offset: (i % 74 === 0 ? -1 : 1) * 2.5 });
+            if (i % 23 === 0) seg.sprites.push({ type: 'sign', offset: -2.4 });
+            if (i % 31 === 0) seg.sprites.push({ type: 'sign', offset: 2.4 });
+            if (i % 17 === 0) seg.sprites.push({ type: 'rock', offset: (i % 34 === 0 ? -1 : 1) * 3.2 });
+          } else {
+            if (i % 7 === 0) seg.sprites.push({ type: 'tree', offset: (i % 14 === 0 ? -1 : 1) * (2.2 + (i % 5) * 0.35) });
+            if (i % 23 === 0) seg.sprites.push({ type: 'sign', offset: -2.4 });
+            if (i % 31 === 0) seg.sprites.push({ type: 'sign', offset: 2.4 });
+            if (i % 17 === 0) seg.sprites.push({ type: 'rock', offset: (i % 34 === 0 ? -1 : 1) * 3.1 });
+          }
         }
         trackLength = segments.length * SEG_LEN;
       }
@@ -302,12 +387,13 @@
           var row = Math.floor(i / 2);
           var lane = (i % 2 === 0) ? -0.45 : 0.45;
           var z = (10 + row * 5) * SEG_LEN; // grid à frente do jogador
+          var baseFactor = (isIce() ? 0.55 : 0.60) + (i % 5) * 0.055;
           cars.push({
             offset: lane,
             z: z,
             total: z,
-            speed: MAX_SPEED * (0.60 + (i % 5) * 0.055),
-            baseSpeed: MAX_SPEED * (0.60 + (i % 5) * 0.055),
+            speed: MAX_SPEED * baseFactor,
+            baseSpeed: MAX_SPEED * baseFactor,
             color: CAR_COLORS[i % CAR_COLORS.length],
             wobble: Math.random() * Math.PI * 2,
             finished: false
@@ -320,13 +406,13 @@
           c.wobble += dt * 0.7;
           // rivais aceleram nas retas e aliviam nas curvas
           var seg = findSegment(c.z);
-          var target = c.baseSpeed * (1 - Math.min(0.22, Math.abs(seg.curve) * 0.035));
+          var target = c.baseSpeed * (1 - Math.min(isIce() ? 0.34 : 0.22, Math.abs(seg.curve) * (isIce() ? 0.055 : 0.035)));
           // desvia um pouco do jogador se ele estiver logo atrás
           c.speed += (target - c.speed) * Math.min(1, dt * 0.6);
           c.z += c.speed * dt;
           c.total += c.speed * dt;
           if (c.z >= trackLength) c.z -= trackLength;
-          c.offset += Math.sin(c.wobble) * dt * 0.12;
+          c.offset += Math.sin(c.wobble) * dt * (isIce() ? 0.24 : 0.12); // rivais derrapam no gelo
           if (c.offset > 0.8) c.offset = 0.8;
           if (c.offset < -0.8) c.offset = -0.8;
         }
@@ -341,7 +427,7 @@
       function resetRace() {
         buildTrack();
         resetCars();
-        position = 0; playerX = 0; speed = 0; dx = 0;
+        position = 0; playerX = 0; playerVX = 0; speed = 0; dx = 0;
         playerTotal = 0; currentLap = 1;
         raceTime = 0; lapTime = 0; bestLap = null;
         nitro = 100; boosting = false; rank = TOTAL_CARS;
@@ -349,8 +435,20 @@
         lastLapFlash = 0; newBest = false;
       }
       function setFinishRestartVisible(v) {
-        var b = document.getElementById('btnRestartFinish');
-        if (b) b.classList.toggle('show', !!v);
+        var box = document.getElementById('finishActions');
+        if (box) box.classList.toggle('show', !!v);
+        var next = document.getElementById('btnNextPhase');
+        if (next) next.style.display = currentTrack === 0 ? 'block' : 'none';
+      }
+      function selectTrack(idx, startNow) {
+        currentTrack = idx;
+        document.getElementById('btnTrack1').classList.toggle('active', idx === 0);
+        document.getElementById('btnTrack2').classList.toggle('active', idx === 1);
+        document.getElementById('btnPause').textContent = '⏸ Pausar';
+        setFinishRestartVisible(false);
+        resetRace();
+        state = 'title';
+        if (startNow) startRace();
       }
       function startRace() {
         initAudio();
@@ -378,9 +476,21 @@
         dx = dt * 2.2 * speedRatio;
 
         // direção
-        if (keys.left) playerX -= dx;
-        if (keys.right) playerX += dx;
-        playerX -= dx * speedRatio * playerSegment.curve * CENTRIFUGAL;
+        var steerInput = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+        if (isIce()) {
+          // gelo: pouca aderência — o carro demora a virar e continua deslizando
+          playerVX += steerInput * dt * 3.0 * (0.25 + speedRatio);
+          playerVX -= dt * speedRatio * speedRatio * playerSegment.curve * 0.30;
+          playerVX *= Math.pow(0.18, dt);
+          if (playerVX > 3) playerVX = 3;
+          if (playerVX < -3) playerVX = -3;
+          playerX += playerVX * dt;
+        } else {
+          if (keys.left) playerX -= dx;
+          if (keys.right) playerX += dx;
+          playerX -= dx * speedRatio * playerSegment.curve * CENTRIFUGAL;
+          playerVX = steerInput * 2.2 * speedRatio;
+        }
 
         // nitro
         boosting = keys.nitro && nitro > 1 && speed > MAX_SPEED * 0.25;
@@ -388,14 +498,15 @@
         else nitro = Math.min(100, nitro + dt * 4.5);
         var topSpeed = boosting ? BOOST_SPEED : MAX_SPEED;
 
-        // aceleração / freio
-        if (keys.up) speed += ACCEL * dt * (boosting ? 1.5 : 1);
-        else if (keys.down) speed += BRAKE * dt;
+        // aceleração / freio (no gelo a roda patina e o freio rende metade)
+        if (keys.up) speed += ACCEL * (isIce() ? 0.82 : 1) * dt * (boosting ? 1.5 : 1);
+        else if (keys.down) speed += BRAKE * (isIce() ? 0.5 : 1) * dt;
         else speed += DECEL * dt;
 
-        // fora da pista
-        if ((playerX < -1 || playerX > 1) && speed > OFFROAD_LIMIT) {
-          speed += OFFROAD_DECEL * dt;
+        // fora da pista (na neve, segura ainda mais)
+        if ((playerX < -1 || playerX > 1) && speed > OFFROAD_LIMIT * (isIce() ? 0.8 : 1)) {
+          speed += OFFROAD_DECEL * (isIce() ? 1.15 : 1) * dt;
+          playerVX *= Math.pow(0.05, dt);
           shake = Math.min(6, shake + dt * 22);
         } else {
           shake = Math.max(0, shake - dt * 26);
@@ -407,6 +518,7 @@
           car = playerSegment.cars[i];
           if (speed > car.speed && overlap(playerX, 0.34, car.offset, carW, 1.15)) {
             speed = car.speed * 0.92;
+            playerVX *= 0.4;
             shake = 7;
             beep(120, 0.12, 'sawtooth', 0.10);
             playerX += (playerX < car.offset ? -0.06 : 0.06);
@@ -482,19 +594,50 @@
       }
 
       function render() {
+        var cfg = trackCfg();
         // céu
         var sky = ctx.createLinearGradient(0, 0, 0, H * 0.55);
-        sky.addColorStop(0, '#1b2a6b'); sky.addColorStop(0.55, '#7a3b8f'); sky.addColorStop(1, '#ff9a3d');
+        sky.addColorStop(0, cfg.sky[0]); sky.addColorStop(0.55, cfg.sky[1]); sky.addColorStop(1, cfg.sky[2]);
         ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-        // sol retrô
-        ctx.fillStyle = '#ffd94d';
-        ctx.beginPath(); ctx.arc(W * 0.78, H * 0.20, 44, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(255,120,60,.55)';
-        for (var s = 0; s < 4; s++) ctx.fillRect(W * 0.78 - 46, H * 0.20 + 8 + s * 11, 92, 4);
-        drawMountains(hillOffset, '#3a2a6e', 0.62, 120);
-        drawMountains(treeOffset * 0.6, '#241a4d', 0.74, 78);
+        if (isIce()) {
+          // estrelas
+          ctx.fillStyle = 'rgba(255,255,255,.85)';
+          for (var st = 0; st < 90; st++) {
+            var sx = (Math.sin(st * 127.1) * 0.5 + 0.5) * W;
+            var sy = (Math.sin(st * 311.7) * 0.5 + 0.5) * H * 0.34;
+            ctx.fillRect(sx, sy, st % 5 === 0 ? 3 : 2, st % 5 === 0 ? 3 : 2);
+          }
+          // aurora boreal
+          for (var au = 0; au < 3; au++) {
+            ctx.fillStyle = au === 1 ? 'rgba(45,255,190,.20)' : 'rgba(56,189,248,.16)';
+            ctx.beginPath();
+            for (var ax = 0; ax <= W; ax += 24) {
+              var ay = 44 + au * 26 + Math.sin(ax / 150 + au * 1.7 + Date.now() / 2400) * 20;
+              if (ax === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
+            }
+            for (var ax2 = W; ax2 >= 0; ax2 -= 24) {
+              var ay2 = 96 + au * 26 + Math.sin(ax2 / 150 + au * 1.7 + Date.now() / 2400) * 20;
+              ctx.lineTo(ax2, ay2);
+            }
+            ctx.closePath(); ctx.fill();
+          }
+          // lua
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.arc(W * 0.80, H * 0.18, 34, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(203,225,245,.8)';
+          ctx.beginPath(); ctx.arc(W * 0.80 - 12, H * 0.18 - 6, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(W * 0.80 + 10, H * 0.18 + 12, 5, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // sol retrô
+          ctx.fillStyle = '#ffd94d';
+          ctx.beginPath(); ctx.arc(W * 0.78, H * 0.20, 44, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255,120,60,.55)';
+          for (var s = 0; s < 4; s++) ctx.fillRect(W * 0.78 - 46, H * 0.20 + 8 + s * 11, 92, 4);
+        }
+        drawMountains(hillOffset, cfg.mountains[0], 0.62, 120, isIce());
+        drawMountains(treeOffset * 0.6, cfg.mountains[1], 0.74, 78, isIce());
         // chão base
-        ctx.fillStyle = '#1e7a3c'; ctx.fillRect(0, H / 2, W, H / 2);
+        ctx.fillStyle = cfg.groundBase; ctx.fillRect(0, H / 2, W, H / 2);
 
         if (!segments.length) return;
 
@@ -543,6 +686,7 @@
         var bounce = (speed > 0 && (playerX < -1 || playerX > 1)) ? (Math.random() - 0.5) * shake : (Math.random() - 0.5) * shake * 0.5;
         var steer = keys.left ? -1 : (keys.right ? 1 : 0);
         drawPlayerCar(W / 2 + bounce, H, steer, speed / MAX_SPEED);
+        if (isIce()) drawSnow();
 
         renderHUD();
         if (state === 'title') renderTitle();
@@ -558,23 +702,44 @@
         }
       }
 
+      function drawSnow() {
+        var wind = -playerVX * 26 - (speed / MAX_SPEED) * 30;
+        ctx.fillStyle = 'rgba(255,255,255,.92)';
+        for (var i = 0; i < snowflakes.length; i++) {
+          var f = snowflakes[i];
+          f.drift += 0.016;
+          f.y += (f.fall + (speed / MAX_SPEED) * 130) / 60;
+          f.x += (Math.sin(f.drift) * 22 + wind) / 60;
+          if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+          if (f.x > W + 4) f.x = -4;
+          if (f.x < -4) f.x = W + 4;
+          ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
       function renderSegment(seg) {
         var p1 = seg.p1.screen, p2 = seg.p2.screen;
         var alt = seg.color === 0;
-        // grama / deserto lateral
-        ctx.fillStyle = alt ? '#23a047' : '#1e8f3e';
+        var cfg = trackCfg();
+        // lateral: grama na fase 1, neve na fase 2
+        ctx.fillStyle = alt ? cfg.grass[0] : cfg.grass[1];
         ctx.fillRect(0, p2.y, W, p1.y - p2.y);
         // acostamento zebrado
         var r1 = p1.w / 6, r2 = p2.w / 6;
-        ctx.fillStyle = alt ? '#e33' : '#f5f5f5';
+        ctx.fillStyle = alt ? cfg.rumble[0] : cfg.rumble[1];
         polygon(p1.x - p1.w - r1, p1.y, p1.x - p1.w, p1.y, p2.x - p2.w, p2.y, p2.x - p2.w - r2, p2.y, ctx.fillStyle);
         polygon(p1.x + p1.w + r1, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x + p2.w + r2, p2.y, ctx.fillStyle);
         // asfalto
-        polygon(p1.x - p1.w, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x - p2.w, p2.y, alt ? '#55555e' : '#4d4d56');
+        polygon(p1.x - p1.w, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x - p2.w, p2.y, alt ? cfg.road[0] : cfg.road[1]);
+        // placas de gelo brilhando sobre a pista
+        if (isIce() && seg.index % 9 < 3) {
+          polygon(p1.x - p1.w * 0.55, p1.y, p1.x + p1.w * 0.25, p1.y,
+                  p2.x + p2.w * 0.25, p2.y, p2.x - p2.w * 0.55, p2.y, 'rgba(255,255,255,.20)');
+        }
         // faixas das pistas
         if (!alt) {
           var lw1 = p1.w * 2 / 90, lw2 = p2.w * 2 / 90;
-          ctx.fillStyle = 'rgba(255,255,255,.85)';
+          ctx.fillStyle = cfg.lane;
           [-1 / 3, 1 / 3].forEach(function (f) {
             polygon(p1.x + p1.w * f - lw1 / 2, p1.y, p1.x + p1.w * f + lw1 / 2, p1.y,
                     p2.x + p2.w * f + lw2 / 2, p2.y, p2.x + p2.w * f - lw2 / 2, p2.y, ctx.fillStyle);
@@ -590,12 +755,12 @@
         }
         // neblina no horizonte
         if (seg.fog < 1) {
-          ctx.fillStyle = 'rgba(255,170,90,' + (1 - seg.fog) * 0.5 + ')';
+          ctx.fillStyle = 'rgba(' + cfg.fog + ',' + (1 - seg.fog) * 0.5 + ')';
           ctx.fillRect(0, p2.y, W, p1.y - p2.y);
         }
       }
 
-      function drawMountains(offset, color, baseY, amp) {
+      function drawMountains(offset, color, baseY, amp, snowCaps) {
         ctx.fillStyle = color;
         ctx.beginPath();
         ctx.moveTo(0, H * baseY);
@@ -607,6 +772,19 @@
           ctx.lineTo(x - off + 240, H * baseY);
         }
         ctx.lineTo(W, H * baseY); ctx.closePath(); ctx.fill();
+        if (snowCaps) {
+          ctx.fillStyle = '#ffffff';
+          for (var x2 = -240; x2 <= W + 240; x2 += 240) {
+            ctx.beginPath();
+            ctx.moveTo(x2 - off + 98, H * baseY - amp * 0.78);
+            ctx.lineTo(x2 - off + 120, H * baseY - amp);
+            ctx.lineTo(x2 - off + 142, H * baseY - amp * 0.78);
+            ctx.lineTo(x2 - off + 130, H * baseY - amp * 0.70);
+            ctx.lineTo(x2 - off + 120, H * baseY - amp * 0.76);
+            ctx.lineTo(x2 - off + 110, H * baseY - amp * 0.70);
+            ctx.closePath(); ctx.fill();
+          }
+        }
       }
 
       function drawRoadside(seg, spr) {
@@ -616,13 +794,64 @@
         var spriteY = seg.p1.screen.y;
         if (spr.type === 'tree') { destW = scale * 1500 * W / 2; destH = destW * 1.5; }
         else if (spr.type === 'sign') { destW = scale * 1200 * W / 2; destH = destW * 0.9; }
+        else if (spr.type === 'crystal') { destW = scale * 1100 * W / 2; destH = destW * 1.25; }
+        else if (spr.type === 'snowman') { destW = scale * 900 * W / 2; destH = destW * 1.45; }
         else { destW = scale * 1000 * W / 2; destH = destW * 0.55; }
         if (destW < 2 || spriteY < seg.clip - destH) { /* ainda visível */ }
         var clipY = Math.min(spriteY, seg.clip);
         if (clipY <= spriteY - destH) return;
         ctx.save();
         ctx.beginPath(); ctx.rect(0, 0, W, clipY); ctx.clip();
-        if (spr.type === 'tree') {
+        if (spr.type === 'tree' && isIce()) {
+          // pinheiro coberto de neve
+          ctx.fillStyle = '#4a2f18';
+          ctx.fillRect(spriteX - destW * 0.045, spriteY - destH * 0.16, destW * 0.09, destH * 0.16);
+          var tiers = [[0.46, 0.10, 0.52], [0.36, 0.38, 0.76], [0.24, 0.62, 1.0]];
+          for (var ti = 0; ti < tiers.length; ti++) {
+            var tw = destW * tiers[ti][0], ty0 = spriteY - destH * tiers[ti][1], ty1 = spriteY - destH * tiers[ti][2];
+            ctx.fillStyle = '#0b5d4f';
+            ctx.beginPath();
+            ctx.moveTo(spriteX - tw, ty0); ctx.lineTo(spriteX, ty1); ctx.lineTo(spriteX + tw, ty0);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,.9)';
+            ctx.beginPath();
+            ctx.moveTo(spriteX - tw * 0.42, ty0 - (ty0 - ty1) * 0.55);
+            ctx.lineTo(spriteX, ty1);
+            ctx.lineTo(spriteX + tw * 0.42, ty0 - (ty0 - ty1) * 0.55);
+            ctx.closePath(); ctx.fill();
+          }
+        } else if (spr.type === 'crystal') {
+          // cristais de gelo
+          var shards = [[-0.30, 0.62], [0, 1.0], [0.30, 0.74]];
+          for (var ci = 0; ci < shards.length; ci++) {
+            var cx0 = spriteX + destW * shards[ci][0], ch = destH * shards[ci][1], cw = destW * 0.20;
+            ctx.fillStyle = 'rgba(125,211,252,.88)';
+            ctx.beginPath();
+            ctx.moveTo(cx0 - cw, spriteY); ctx.lineTo(cx0, spriteY - ch); ctx.lineTo(cx0 + cw, spriteY);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,.75)';
+            ctx.beginPath();
+            ctx.moveTo(cx0 - cw * 0.35, spriteY); ctx.lineTo(cx0, spriteY - ch); ctx.lineTo(cx0 + cw * 0.2, spriteY);
+            ctx.closePath(); ctx.fill();
+          }
+        } else if (spr.type === 'snowman') {
+          // boneco de neve
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(spriteX, spriteY - destH * 0.20, destW * 0.34, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(spriteX, spriteY - destH * 0.55, destW * 0.25, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(spriteX, spriteY - destH * 0.84, destW * 0.18, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#e11d48';
+          ctx.fillRect(spriteX - destW * 0.20, spriteY - destH * 0.72, destW * 0.40, destH * 0.07);
+          ctx.fillStyle = '#111827';
+          ctx.beginPath(); ctx.arc(spriteX - destW * 0.06, spriteY - destH * 0.88, Math.max(1.5, destW * 0.025), 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(spriteX + destW * 0.06, spriteY - destH * 0.88, Math.max(1.5, destW * 0.025), 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.moveTo(spriteX, spriteY - destH * 0.83);
+          ctx.lineTo(spriteX + destW * 0.22, spriteY - destH * 0.80);
+          ctx.lineTo(spriteX, spriteY - destH * 0.79);
+          ctx.closePath(); ctx.fill();
+        } else if (spr.type === 'tree') {
           ctx.fillStyle = '#5a3a1a';
           ctx.fillRect(spriteX - destW * 0.05, spriteY - destH * 0.4, destW * 0.1, destH * 0.4);
           ctx.fillStyle = '#0f7a2e';
@@ -632,13 +861,14 @@
         } else if (spr.type === 'sign') {
           ctx.fillStyle = '#999';
           ctx.fillRect(spriteX - destW * 0.03, spriteY - destH * 0.8, destW * 0.06, destH * 0.8);
-          ctx.fillStyle = '#12235e';
+          ctx.fillStyle = isIce() ? '#075985' : '#12235e';
           ctx.fillRect(spriteX - destW * 0.5, spriteY - destH, destW, destH * 0.42);
-          ctx.fillStyle = '#ffd21f';
+          if (isIce()) { ctx.fillStyle = '#ffffff'; ctx.fillRect(spriteX - destW * 0.5, spriteY - destH, destW, destH * 0.07); }
+          ctx.fillStyle = isIce() ? '#e0f2fe' : '#ffd21f';
           ctx.font = 'bold ' + Math.max(6, destH * 0.26) + 'px monospace'; ctx.textAlign = 'center';
-          ctx.fillText('TURBO', spriteX, spriteY - destH * 0.68);
+          ctx.fillText(trackCfg().sign, spriteX, spriteY - destH * 0.68);
         } else {
-          ctx.fillStyle = '#8a8a92';
+          ctx.fillStyle = isIce() ? '#cfe9f7' : '#8a8a92';
           ctx.beginPath();
           ctx.moveTo(spriteX - destW / 2, spriteY);
           ctx.lineTo(spriteX - destW * 0.15, spriteY - destH);
@@ -733,6 +963,17 @@
           ctx.beginPath();
           ctx.moveTo(cx + 14, y - 26); ctx.lineTo(cx + 20, y - 26 + fl * 0.6); ctx.lineTo(cx + 26, y - 26); ctx.closePath(); ctx.fill();
         }
+        if (isIce() && speedRatio > 0.2) {
+          ctx.fillStyle = 'rgba(255,255,255,.75)';
+          for (var sp = 0; sp < 14; sp++) {
+            var side = sp % 2 === 0 ? -1 : 1;
+            var px = cx + side * (105 + Math.random() * 55) - playerVX * 16;
+            var py = y - Math.random() * 30;
+            ctx.beginPath();
+            ctx.ellipse(px, py, 7 + Math.random() * 15, 4 + Math.random() * 7, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
         drawCarBody(cx, y, w, '#d81f26', true, steer);
         // número do carro
         ctx.fillStyle = '#fff';
@@ -782,7 +1023,11 @@
         // nome da pista
         ctx.textAlign = 'right';
         ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = 'bold 15px "Courier New", monospace';
-        ctx.fillText('CIRCUITO AURORA', W - 16, 96);
+        ctx.fillText(trackCfg().name, W - 16, 96);
+        if (isIce()) {
+          ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 14px "Courier New", monospace';
+          ctx.fillText('❄ PISTA ESCORREGADIA', W - 16, 118);
+        }
 
         // velocidade
         var kmh = Math.round(speed / MAX_SPEED * 287);
@@ -822,18 +1067,21 @@
         ctx.fillStyle = '#ff3b30';
         ctx.fillText('TURBO 3000', W / 2, 186);
         ctx.fillStyle = '#fff'; ctx.font = 'bold 21px "Courier New", monospace';
-        ctx.fillText('Circuito Aurora · ' + TOTAL_LAPS + ' voltas · ' + TOTAL_CARS + ' carros no grid', W / 2, 232);
+        ctx.fillText((isIce() ? '❄ ' : '') + trackCfg().titleName + ' · ' + TOTAL_LAPS + ' voltas · ' + TOTAL_CARS + ' carros no grid', W / 2, 232);
         ctx.font = '17px "Courier New", monospace'; ctx.fillStyle = '#cdd6ff';
-        ctx.fillText('Ultrapasse os rivais, desvie nas curvas e use o nitro nas retas.', W / 2, 272);
-        ctx.fillText('Sair da pista perde velocidade. Bater atrás de um rival também!', W / 2, 298);
+        ctx.fillText(trackCfg().desc1, W / 2, 272);
+        ctx.fillText(trackCfg().desc2, W / 2, 298);
         ctx.fillStyle = 'rgba(5,5,30,.88)';
         ctx.fillRect(W / 2 - 215, 330, 430, 66);
         ctx.strokeStyle = '#ffd21f'; ctx.lineWidth = 4;
         ctx.strokeRect(W / 2 - 215, 330, 430, 66);
         ctx.fillStyle = '#7CFC00'; ctx.font = 'bold 26px "Courier New", monospace';
         ctx.fillText('TOQUE EM ▶ LARGAR', W / 2, 372);
+        ctx.fillStyle = isIce() ? '#7dd3fc' : '#ffd21f'; ctx.font = 'bold 17px "Courier New", monospace';
+        ctx.fillText(isIce() ? '❄ Fase 2 de 2 — boa sorte no gelo, mestre!'
+                             : 'Fase 1 de 2 — vença e avance para a Fase 2: Gelo ❄', W / 2, 442);
         ctx.fillStyle = '#aab'; ctx.font = '15px "Courier New", monospace';
-        ctx.fillText('No celular, use os botões na tela · No PC, use as setas do teclado', W / 2, H - 42);
+        ctx.fillText('Escolha a fase nos botões abaixo · No PC, teclas 1 e 2 trocam de fase', W / 2, H - 42);
       }
       function renderCountdown() {
         ctx.textAlign = 'center';
@@ -870,13 +1118,14 @@
         ctx.fillText('Melhor volta: ' + fmtTime(bestLap), W / 2, H / 2 + 22);
         ctx.fillStyle = finishedRank <= 3 ? '#7CFC00' : '#ffd21f';
         ctx.font = 'bold 19px "Courier New", monospace';
-        var msg = finishedRank === 1 ? 'CAMPEÃO DO CIRCUITO AURORA! 🏆' :
+        var msg = finishedRank === 1 ? trackCfg().champion :
                   finishedRank <= 3 ? 'Pódio! Mandou muito bem, mestre!' :
                   finishedRank <= 6 ? 'Boa corrida! O pódio está logo ali.' :
                   'Valeu a tentativa — acelera de novo!';
         ctx.fillText(msg, W / 2, H / 2 + 66);
-        ctx.fillStyle = '#7CFC00'; ctx.font = 'bold 22px "Courier New", monospace';
-        ctx.fillText('Toque no botão abaixo para correr de novo', W / 2, H / 2 + 122);
+        ctx.fillStyle = '#7CFC00'; ctx.font = 'bold 20px "Courier New", monospace';
+        ctx.fillText(currentTrack === 0 ? 'Toque em PRÓXIMA FASE para correr no gelo ❄'
+                                        : 'Você venceu o gelo! Toque abaixo para correr de novo', W / 2, H / 2 + 122);
       }
 
       // ---------- Loop ----------
@@ -899,6 +1148,8 @@
         Space: 'nitro'
       };
       document.addEventListener('keydown', function (e) {
+        if (e.code === 'Digit1') { selectTrack(0, false); return; }
+        if (e.code === 'Digit2') { selectTrack(1, false); return; }
         if (e.code === 'KeyP') { togglePause(); return; }
         if (e.code === 'KeyR') { startRace(); document.getElementById('btnPause').textContent = '⏸ Pausar'; return; }
         var k = KEYMAP[e.code];
@@ -948,6 +1199,12 @@
       });
       document.getElementById('btnRestartFinish').addEventListener('click', function () {
         startRace();
+        document.getElementById('btnPause').textContent = '⏸ Pausar';
+      });
+      document.getElementById('btnTrack1').addEventListener('click', function () { initAudio(); selectTrack(0, false); });
+      document.getElementById('btnTrack2').addEventListener('click', function () { initAudio(); selectTrack(1, false); });
+      document.getElementById('btnNextPhase').addEventListener('click', function () {
+        selectTrack(1, true);
         document.getElementById('btnPause').textContent = '⏸ Pausar';
       });
       document.getElementById('btnPause').addEventListener('click', function () { initAudio(); togglePause(); });
